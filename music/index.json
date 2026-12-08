@@ -1,0 +1,6 @@
+{
+  "_note": "List the music files in each mood folder here. GitHub Pages can't list folders, so add new tracks to this file too.",
+  "happy": ["starter-happy.mp3"],
+  "calm": ["starter-calm.mp3"],
+  "energetic": ["starter-energetic.mp3"]
+}

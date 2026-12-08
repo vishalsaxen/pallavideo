@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PallaVideo</title>
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Poppins:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#fbf6f9;--card:#fff;--ink:#16121f;--soft:#6b6680;--line:#e6e2f0;
+  --violet:#d6337a;--coral:#ff8bbd;--pink:#fd8bbd;--ok:#14a05c;
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+a.btn{text-decoration:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--violet);outline-offset:2px}
+header{background:#fff;color:var(--ink);border-bottom:1px solid var(--line)}
+.bar{max-width:1200px;margin:0 auto;padding:10px max(4vw,16px);display:flex;align-items:center;gap:12px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:22px;letter-spacing:-.01em}
+.logo img{flex:none;width:52px;height:52px}
+.logo span b{color:var(--violet);font-weight:800}
+.bar small{color:var(--soft);margin-left:auto;font-size:14px}
+main{max-width:1200px;margin:0 auto;padding:26px max(4vw,16px) 60px;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:26px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;margin-bottom:20px}
+.card h2{margin:0 0 4px;font-size:20px}
+.card p.sub{margin:0 0 14px;color:var(--soft);font-size:15px}
+.step{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;font-size:14px;font-weight:700;margin-right:8px;vertical-align:2px}
+
+/* upload */
+.drop{border:2px dashed #f3bcd5;border-radius:16px;padding:22px;text-align:center;background:#fff8fb;transition:border-color .2s,background .2s}
+.drop.over{border-color:var(--violet);background:#fff0f6}
+.drop b{display:block;font-size:17px}
+.drop span{color:var(--soft);font-size:14px}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--ink);color:#fff;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.alt{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.grad{background:linear-gradient(135deg,#c72a6f,#ff5fa2)}
+.btn:disabled{opacity:.5;cursor:default}
+.drop .btn{margin-top:10px}
+.slides{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px}
+.slide{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.slide.sel{border-color:var(--violet);box-shadow:0 0 0 2px #ffd6e8}
+.slide img{width:64px;height:84px;object-fit:cover;border-radius:10px;cursor:pointer}
+.slide input{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px}
+.slide .n{font-size:13px;color:var(--soft);margin-bottom:4px}
+.tools{display:flex;gap:4px}
+.ic{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:700}
+.ic:hover{background:#fff0f6}
+.ic.rm:hover{background:#ffe8e8;color:#c2262a}
+
+/* forms */
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+label.f{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+.in{width:100%;height:46px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:#fff;font-size:16px}
+textarea.in{height:auto;min-height:90px;padding:10px 12px;resize:vertical}
+.ai{display:grid;grid-template-columns:minmax(0,1fr) 150px 150px;gap:12px;align-items:end}
+.note{font-size:14px;color:var(--soft);margin:10px 0 0}
+.err{color:#c2262a;font-weight:600;font-size:15px;margin:10px 0 0;min-height:22px}
+.range{display:flex;align-items:center;gap:10px}
+.range input{flex:1;accent-color:var(--violet)}
+.range b{min-width:38px;text-align:right}
+
+/* preview phone */
+.side{position:sticky;top:18px}
+.phone{position:relative;width:100%;max-width:300px;margin:0 auto;aspect-ratio:9/16;border-radius:28px;overflow:hidden;background:#1a1420;border:8px solid var(--ink);box-shadow:0 20px 50px -20px rgba(22,18,31,.5)}
+.phone img,.phone video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.phone img{animation:kb 6s ease-in-out infinite alternate}
+@keyframes kb{to{transform:scale(1.12)}}
+.phone .cap{position:absolute;left:8%;right:8%;padding:10px 14px;border-radius:14px;background:rgba(10,8,30,.62);color:#fff;font-weight:700;text-align:center;font-size:15px;line-height:1.3}
+.phone .cap.bottom{bottom:17%}.phone .cap.middle{top:50%;transform:translateY(-50%)}.phone .cap.top{top:11%}
+.phone .cap:empty{display:none}
+.phone .empty{position:absolute;inset:0;display:grid;place-items:center;color:#b9b3cc;text-align:center;padding:20px;font-size:15px}
+.pv{display:flex;justify-content:center;gap:8px;margin-top:12px}
+.make{width:100%;margin-top:16px;min-height:56px;font-size:18px;border-radius:16px}
+.progress{margin-top:12px;font-weight:600;text-align:center;min-height:24px}
+.bar2{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:8px;display:none}
+.bar2 i{display:block;height:100%;width:40%;background:linear-gradient(90deg,#c72a6f,var(--pink));animation:load 1.2s ease-in-out infinite}
+@keyframes load{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+.working .bar2{display:block}
+.result{display:none}
+.result.show{display:block}
+.done{color:var(--ok);font-weight:700;text-align:center;margin:10px 0}
+.acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+.link{background:none;border:0;padding:0;color:var(--violet);font-weight:600;text-decoration:underline;min-height:44px}
+.keyrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:14px;color:var(--soft)}
+.dot{width:10px;height:10px;border-radius:50%;background:#c9c3d8;display:inline-block}
+.dot.on{background:var(--ok)}
+dialog{border:0;border-radius:20px;padding:0;max-width:min(520px,92vw);box-shadow:0 30px 80px -20px rgba(22,18,31,.5)}
+dialog::backdrop{background:rgba(22,18,31,.45)}
+.dlg{padding:22px}
+.dlg h3{margin:0 0 6px;font-size:20px}
+.dlg p{margin:0 0 12px;color:var(--soft);font-size:15px}
+.dlg .acts{justify-content:flex-end}
+.warn{font-size:14px;color:#8a5a00;background:#fff6e0;border-radius:12px;padding:10px 12px;margin-top:12px}
+footer{text-align:center;color:var(--soft);font-size:14px;padding:0 16px 40px}
+@media(max-width:900px){
+  main{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;order:-1}
+  .phone{max-width:240px}
+  .bar small{display:none}
+}
+@media(max-width:600px){
+  .row{grid-template-columns:minmax(0,1fr)}
+  .ai{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .ai .topic{grid-column:1/-1}
+  .slide{grid-template-columns:56px minmax(0,1fr)}
+  .slide img{width:56px;height:74px}
+  .tools{grid-column:1/-1;justify-content:flex-end}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="logo"><img src="img/logo-512.png" alt="PallaVideo logo" width="52" height="52"><span>Palla<b>Video</b></span></div>
+    <small>Photos → Reels for Instagram &amp; Facebook</small>
+  </div>
+</header>
+
+<main>
+  <div>
+    <!-- 1. Photos -->
+    <section class="card">
+      <h2><span class="step">1</span>Add your photos</h2>
+      <p class="sub">Up to 10 photos (JPG, PNG or WebP). Each photo becomes one scene of your reel.</p>
+      <div class="drop" id="drop">
+        <b>Drag photos here</b><span>or</span><br>
+        <label class="btn" for="files">Choose photos</label>
+        <input type="file" id="files" accept="image/jpeg,image/png,image/webp" multiple hidden>
+      </div>
+      <ul class="slides" id="slides"></ul>
+    </section>
+
+    <!-- 2. Captions with AI -->
+    <section class="card">
+      <h2><span class="step">2</span>Captions</h2>
+      <p class="sub">Type a caption on each photo above, or let AI write them for you.</p>
+      <div class="ai">
+        <div class="topic"><label class="f" for="topic">What is this reel about?</label>
+          <input class="in" id="topic" placeholder="e.g. Our family trip to Rishikesh"></div>
+        <div><label class="f" for="tone">Tone</label>
+          <select class="in" id="tone"><option>warm</option><option>fun</option><option>inspiring</option><option>professional</option><option>emotional</option></select></div>
+        <div><label class="f" for="lang">Language</label>
+          <select class="in" id="lang"><option>English</option><option>Hindi</option><option>Hinglish</option></select></div>
+      </div>
+      <button class="btn grad" id="aiBtn" style="margin-top:12px">Write captions with AI</button>
+      <p class="err" id="aiErr" role="alert"></p>
+      <div class="keyrow"><span class="dot" id="keyDot"></span><span id="keyTxt">AI is off — add your Claude API key</span>
+        <button class="link" id="keyBtn" type="button">AI settings</button></div>
+      <label class="f" for="post" style="margin-top:6px">Post text &amp; hashtags (for Instagram/Facebook)</label>
+      <textarea class="in" id="post" placeholder="Your post caption and #hashtags will appear here — you can edit them."></textarea>
+    </section>
+
+    <!-- 3. Style -->
+    <section class="card">
+      <h2><span class="step">3</span>Music &amp; style</h2>
+      <div class="row">
+        <div><label class="f" for="mood">Music</label><select class="in" id="mood"><option value="none">No music</option></select></div>
+        <div><label class="f" for="pos">Caption position</label>
+          <select class="in" id="pos"><option value="bottom">Bottom</option><option value="middle">Middle</option><option value="top">Top</option></select></div>
+        <div><label class="f" for="secs">Seconds per photo</label>
+          <div class="range"><input type="range" id="secs" min="2" max="6" step="1" value="3"><b id="secsV">3 s</b></div></div>
+      </div>
+      <p class="note" id="len">Reel length: 0 seconds</p>
+    </section>
+  </div>
+
+  <!-- Preview + create -->
+  <aside class="side">
+    <section class="card">
+      <h2 style="text-align:center">Preview</h2>
+      <div class="phone" id="phone">
+        <div class="empty" id="empty">Add photos to see your reel here</div>
+        <img id="pvImg" alt="" hidden>
+        <div class="cap bottom" id="pvCap"></div>
+        <video id="video" controls playsinline hidden></video>
+      </div>
+      <div class="pv" id="pvBtns">
+        <button class="btn alt" id="playBtn" disabled>▶ Play preview</button>
+      </div>
+      <div id="makeBox">
+        <button class="btn grad make" id="makeBtn" disabled>Create reel</button>
+        <div class="progress" id="progress" role="status" aria-live="polite"></div>
+        <p class="warn" id="tabWarn" hidden>Keep this tab open and on screen while your reel is being made — it records in real time.</p>
+        <div class="bar2"><i></i></div>
+      </div>
+      <div class="result" id="result">
+        <p class="done" id="doneTxt">✓ Your reel is ready</p>
+        <div class="acts">
+          <a class="btn" id="dl" download>Download video</a>
+          <button class="btn alt" id="copyPost">Copy post text</button>
+          <button class="btn alt" id="again">Edit &amp; make again</button>
+        </div>
+      </div>
+    </section>
+  </aside>
+</main>
+<footer>PallaVideo · Everything runs in your browser — your photos never leave your device. Use only photos and music you have the rights to.</footer>
+
+<dialog id="keyDlg">
+  <form method="dialog" class="dlg" id="keyForm">
+    <h3>AI settings</h3>
+    <p>AI captions use Claude. Paste your own API key from <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>. It's saved only in this browser on this device and sent only to Anthropic.</p>
+    <label class="f" for="keyIn">Claude API key</label>
+    <input class="in" id="keyIn" type="password" autocomplete="off" placeholder="sk-ant-...">
+    <p class="note">Don't use this on a shared computer. Each AI request costs a small amount on your Anthropic account.</p>
+    <div class="acts">
+      <button class="btn alt" value="remove" id="keyRemove" type="submit">Remove key</button>
+      <button class="btn alt" value="cancel" type="submit">Cancel</button>
+      <button class="btn" value="save" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
