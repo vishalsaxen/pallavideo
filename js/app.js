@@ -1,39 +1,47 @@
 // PallaVideo — page logic (runs fully in the browser, works on GitHub Pages)
-import { loadImage, recordReel, toMp4 } from "./renderer.js";
+import { loadImage, recordReel, toMp4, drawFrame, computeCuts, detectBeats, loadFonts, FORMATS } from "./renderer.js";
 import { writeCaptions, writeScenes, getKey, setKey } from "./ai.js";
 import { drawImage, IMAGE_STYLES } from "./images.js";
 import { generateMusic, STYLES } from "./music.js";
 
 const $ = id => document.getElementById(id);
 const MAX = 10;
-let slides = [];          // { file, url, caption }
-let sel = 0, playing = null, musicList = {}, resultUrl = null;
-let uploaded = null;      // { url, name } of the user's own audio
+let slides = [];          // { file, url, caption, img, prompt?, style? }
+let sel = 0, musicList = {}, resultUrl = null;
+let uploaded = null;      // { url, name, buffer? } — the user's own audio
 const seeds = {};         // current variation per generated music style
 
-const total = () => +$("length").value;                                    // whole reel, seconds
-const perPhoto = () => slides.length ? total() / slides.length : total();  // seconds per scene
+const total = () => +$("length").value;
+const perPhoto = () => slides.length ? total() / slides.length : total();
+const fmt = () => FORMATS[$("format").value] || FORMATS["9:16"];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const msg = t => { $("aiErr").textContent = t; };
 
 /* ---------- photos ---------- */
-function addFiles(list) {
+async function addSlide(file, extra = {}) {
+  const s = { file, url: URL.createObjectURL(file), caption: "", ...extra };
+  try { s.img = await loadImage(file); } catch { URL.revokeObjectURL(s.url); msg(`“${file.name}” couldn't be opened.`); return null; }
+  slides.push(s);
+  return s;
+}
+async function addFiles(list) {
   const ok = [...list].filter(f => /^image\/(jpeg|png|webp)$/.test(f.type));
+  if (!ok.length && list.length) msg("Please choose JPG, PNG or WebP photos.");
   for (const f of ok) {
     if (slides.length >= MAX) { msg(`You can add up to ${MAX} photos.`); break; }
-    slides.push({ file: f, url: URL.createObjectURL(f), caption: "" });
+    await addSlide(f);
   }
-  if (!ok.length && list.length) msg("Please choose JPG, PNG or WebP photos.");
   render();
 }
 
 function render() {
   $("slides").innerHTML = slides.map((s, i) => `
     <li class="slide ${i === sel ? "sel" : ""}">
-      <img src="${s.url}" alt="Photo ${i + 1}" data-sel="${i}">
-      <div><div class="n">Scene ${i + 1}</div>
+      <img src="${s.url}" alt="Scene ${i + 1}" data-sel="${i}">
+      <div><div class="n">Scene ${i + 1}${s.prompt ? " · AI picture" : ""}</div>
         <input value="${esc(s.caption)}" data-cap="${i}" maxlength="120" placeholder="Caption (optional)" aria-label="Caption for scene ${i + 1}"></div>
       <div class="tools">
+        ${s.prompt ? `<button class="ic redo" data-redo="${i}" aria-label="Redraw scene ${i + 1}" title="Redraw this picture">↻</button>` : ""}
         <button class="ic" data-up="${i}" aria-label="Move scene ${i + 1} up" ${i === 0 ? "disabled" : ""}>↑</button>
         <button class="ic" data-down="${i}" aria-label="Move scene ${i + 1} down" ${i === slides.length - 1 ? "disabled" : ""}>↓</button>
         <button class="ic rm" data-rm="${i}" aria-label="Remove scene ${i + 1}">✕</button>
@@ -42,19 +50,54 @@ function render() {
   $("makeBtn").disabled = !slides.length;
   $("playBtn").disabled = !slides.length;
   $("len").textContent = slides.length
-    ? `Reel length: ${total()} seconds · ${slides.length} ${slides.length === 1 ? "scene" : "scenes"} · each photo shows for ${perPhoto().toFixed(1)} s`
+    ? `Reel length: ${total()} seconds · ${slides.length} ${slides.length === 1 ? "scene" : "scenes"} · about ${perPhoto().toFixed(1)} s each`
     : `Reel length: ${total()} seconds`;
   preview();
 }
-function preview() {
-  sel = Math.min(sel, Math.max(0, slides.length - 1));
-  const s = slides[sel];
-  $("empty").hidden = !!s; $("pvImg").hidden = !s;
-  if (s) $("pvImg").src = s.url;
-  $("pvCap").textContent = s ? s.caption : "";
-  $("pvCap").className = "cap " + $("pos").value;
-  document.querySelectorAll(".slide").forEach((el, i) => el.classList.toggle("sel", i === sel));
+
+/* ---------- live preview (drawn by the real video engine) ---------- */
+const pv = $("pvCanvas"), pvCtx = pv.getContext("2d");
+let anim = null;
+function plan(beats = []) {
+  const { W, H } = fmt();
+  const scenes = slides.map(s => ({ img: s.img, caption: s.caption }));
+  return { W, H, scenes, beats, total: total(), cuts: computeCuts(total(), scenes.length, beats),
+           textStyle: $("textStyle").value, effect: $("effect").value, position: $("pos").value };
 }
+function sizePreview() {
+  const { W, H } = fmt();
+  const phone = $("phone");
+  phone.style.setProperty("--ar", `${W}/${H}`);
+  phone.style.setProperty("--pw", W > H ? "100%" : W === H ? "320px" : "300px");
+  if (pv.width !== W / 2) { pv.width = W / 2; pv.height = H / 2; }
+}
+function preview() {
+  sizePreview();
+  sel = Math.min(sel, Math.max(0, slides.length - 1));
+  $("empty").hidden = !!slides.length; pv.hidden = !slides.length;
+  document.querySelectorAll(".slide").forEach((el, i) => el.classList.toggle("sel", i === sel));
+  if (!slides.length || anim) return;
+  const p = plan();
+  const t = p.cuts[sel + 1] - 0.75;                          // just before the next scene: all words shown
+  pvCtx.setTransform(0.5, 0, 0, 0.5, 0, 0);
+  drawFrame(pvCtx, p, Math.max(0.5, t));
+}
+function stopPreview() { if (anim) { cancelAnimationFrame(anim); anim = null; } $("playBtn").textContent = "▶ Play preview"; preview(); }
+$("playBtn").addEventListener("click", async () => {
+  if (anim) { stopPreview(); return; }
+  await loadFonts();
+  const p = plan(), t0 = performance.now();
+  $("playBtn").textContent = "■ Stop";
+  pvCtx.setTransform(0.5, 0, 0, 0.5, 0, 0);
+  const step = () => {
+    const t = (performance.now() - t0) / 1000;
+    if (t >= p.total) { anim = null; stopPreview(); return; }
+    drawFrame(pvCtx, p, t);
+    anim = requestAnimationFrame(step);
+  };
+  anim = requestAnimationFrame(step);
+});
+loadFonts().then(preview);
 
 $("files").addEventListener("change", e => { addFiles(e.target.files); e.target.value = ""; });
 const drop = $("drop");
@@ -64,7 +107,7 @@ drop.addEventListener("drop", e => addFiles(e.dataTransfer.files));
 
 /* Paste images (e.g. copied from Magnific) with Ctrl+V / Cmd+V */
 document.addEventListener("paste", e => {
-  if (e.target.closest && e.target.closest("input, textarea")) return;   // normal text paste
+  if (e.target.closest && e.target.closest("input, textarea")) return;
   const files = [...(e.clipboardData?.items || [])].filter(i => i.kind === "file" && i.type.startsWith("image/")).map(i => i.getAsFile()).filter(Boolean);
   if (!files.length) return;
   e.preventDefault();
@@ -76,19 +119,36 @@ $("slides").addEventListener("input", e => {
   slides[i].caption = e.target.value; sel = +i; preview();
 });
 $("slides").addEventListener("focusin", e => { const i = e.target.dataset.cap; if (i != null && +i !== sel) { sel = +i; preview(); } });
-$("slides").addEventListener("click", e => {
-  const b = e.target.closest("[data-sel],[data-up],[data-down],[data-rm]"); if (!b) return;
+$("slides").addEventListener("click", async e => {
+  const b = e.target.closest("[data-sel],[data-up],[data-down],[data-rm],[data-redo]"); if (!b) return;
   const d = b.dataset;
   if (d.sel != null) { sel = +d.sel; preview(); return; }
+  if (d.redo != null) { redraw(+d.redo, b); return; }
   if (d.up != null) { const i = +d.up; [slides[i - 1], slides[i]] = [slides[i], slides[i - 1]]; sel = i - 1; }
   if (d.down != null) { const i = +d.down; [slides[i + 1], slides[i]] = [slides[i], slides[i + 1]]; sel = i + 1; }
   if (d.rm != null) { const i = +d.rm; URL.revokeObjectURL(slides[i].url); slides.splice(i, 1); }
   render();
 });
 
+/* Redraw one AI picture with a new variation */
+async function redraw(i, btn) {
+  const s = slides[i]; if (!s || !s.prompt) return;
+  btn.disabled = true; btn.textContent = "…";
+  $("drawErr").textContent = "";
+  try {
+    const file = await drawImage(s.prompt, { style: s.style, format: $("format").value,
+      onWait: sec => { $("drawProgress").textContent = `Free service limit — redrawing in about ${sec} s…`; } });
+    const img = await loadImage(file);
+    URL.revokeObjectURL(s.url);
+    Object.assign(s, { file, img, url: URL.createObjectURL(file) });
+    $("drawProgress").textContent = `✓ Scene ${i + 1} redrawn.`;
+    sel = i;
+  } catch (e) { $("drawErr").textContent = `Scene ${i + 1}: ${e.message}`; }
+  render();
+}
+
 /* ---------- settings ---------- */
-$("length").addEventListener("change", render);
-$("pos").addEventListener("change", preview);
+["length", "pos", "format", "textStyle", "effect"].forEach(id => $(id).addEventListener("change", render));
 
 /* ---------- music ---------- */
 function fillMusic(selected) {
@@ -105,6 +165,7 @@ function musicUi() {
   const v = $("mood").value;
   $("newTuneBtn").hidden = !v.startsWith("gen:");
   $("listenBtn").disabled = v === "none";
+  $("beatSync").disabled = v === "none";
   $("musicNote").textContent = v.startsWith("gen:") ? "Generated music is royalty-free and different every time you tap “New tune”."
     : v === "upload" ? "Your audio loops or is cut to fit the reel, with a fade at the end. Use only music you have the rights to."
     : v === "none" ? "The reel will have no sound." : "Music from the library loops to fit the reel.";
@@ -112,45 +173,55 @@ function musicUi() {
 fillMusic();
 fetch("music/index.json").then(r => r.json()).then(d => { musicList = d; fillMusic($("mood").value); }).catch(() => {});
 
-/* What the renderer should use for music */
+async function decodeUrl(url) {
+  const ac = new (window.AudioContext || window.webkitAudioContext)();
+  try { return await ac.decodeAudioData(await (await fetch(url)).arrayBuffer()); } finally { ac.close(); }
+}
+
+/* Music for the reel: { musicBuffer, beats } */
 async function musicChoice(seconds) {
   const v = $("mood").value;
-  if (v.startsWith("gen:")) { const k = v.slice(4); return { musicBuffer: await generateMusic(k, seconds, seeds[k] || 1) }; }
-  if (v === "upload" && uploaded) return { musicUrl: uploaded.url };
+  if (v.startsWith("gen:")) {
+    const k = v.slice(4), bpm = STYLES[k].bpm, beat = 60 / bpm;
+    const beats = Array.from({ length: Math.floor(seconds / beat) }, (_, i) => i * beat);
+    return { musicBuffer: await generateMusic(k, seconds, seeds[k] || 1), beats };
+  }
+  let url = null;
+  if (v === "upload" && uploaded) { if (!uploaded.buffer) uploaded.buffer = await decodeUrl(uploaded.url); return withBeats(uploaded.buffer, seconds); }
   if (v.startsWith("lib:")) {
     const m = v.slice(4), files = musicList[m] || [];
-    if (files.length) return { musicUrl: `music/${m}/${encodeURIComponent(files[Math.floor(Math.random() * files.length)])}` };
+    if (files.length) url = `music/${m}/${encodeURIComponent(files[Math.floor(Math.random() * files.length)])}`;
   }
-  return {};
+  if (!url) return {};
+  return withBeats(await decodeUrl(url), seconds);
+}
+async function withBeats(buffer, seconds) {
+  let beats = [];
+  try {
+    const one = await detectBeats(buffer);
+    for (let off = 0; off < seconds; off += buffer.duration) one.forEach(b => b + off < seconds && beats.push(b + off));   // music loops
+  } catch (e) { console.warn("Beat detection failed", e); }
+  return { musicBuffer: buffer, beats };
 }
 
 /* Listen before making the reel */
-let listenCtx = null, listenEl = null, listening = false;
+let listenCtx = null, listening = false;
 function stopListen() {
   listening = false;
   if (listenCtx) { listenCtx.close(); listenCtx = null; }
-  if (listenEl) { listenEl.pause(); listenEl = null; }
   $("listenBtn").textContent = "▶ Listen";
 }
 async function listen() {
   listening = true;
   $("listenBtn").textContent = "■ Stop";
-  const v = $("mood").value;
+  $("musicNote").textContent = "Getting the music ready…";
   try {
-    if (v.startsWith("gen:")) {
-      $("musicNote").textContent = "Making the tune…";
-      const { musicBuffer } = await musicChoice(Math.min(total(), 15));
-      musicUi();
-      if (!listening) return;
-      listenCtx = new AudioContext();
-      const src = listenCtx.createBufferSource(); src.buffer = musicBuffer;
-      src.connect(listenCtx.destination); src.onended = stopListen; src.start();
-    } else {
-      const { musicUrl } = await musicChoice(15);
-      if (!musicUrl || !listening) { stopListen(); return; }
-      listenEl = new Audio(musicUrl); listenEl.onended = stopListen;
-      await listenEl.play();
-    }
+    const { musicBuffer } = await musicChoice(Math.min(total(), 15));
+    musicUi();
+    if (!listening || !musicBuffer) { stopListen(); return; }
+    listenCtx = new AudioContext();
+    const src = listenCtx.createBufferSource(); src.buffer = musicBuffer;
+    src.connect(listenCtx.destination); src.onended = stopListen; src.start();
   } catch (e) { console.warn(e); stopListen(); $("musicNote").textContent = "That audio couldn't be played."; }
 }
 $("listenBtn").addEventListener("click", () => listening ? stopListen() : listen());
@@ -164,18 +235,6 @@ $("audioIn").addEventListener("change", e => {
   if (uploaded) URL.revokeObjectURL(uploaded.url);
   uploaded = { url: URL.createObjectURL(f), name: f.name.length > 40 ? f.name.slice(0, 37) + "…" : f.name };
   stopListen(); fillMusic("upload");
-});
-
-/* ---------- preview play ---------- */
-function stopPreview() { if (playing) { clearInterval(playing); playing = null; $("playBtn").textContent = "▶ Play preview"; } }
-$("playBtn").addEventListener("click", () => {
-  if (playing) { stopPreview(); return; }
-  sel = 0; preview();
-  $("playBtn").textContent = "■ Stop";
-  playing = setInterval(() => {
-    if (sel >= slides.length - 1) { stopPreview(); return; }
-    sel++; preview();
-  }, perPhoto() * 1000);
 });
 
 /* ---------- AI key ---------- */
@@ -194,6 +253,12 @@ $("keyDlg").addEventListener("close", () => {
 showKey();
 
 /* ---------- AI captions (+ Claude picks a music style) ---------- */
+function applyMusicPick(music) {
+  if (STYLES[music] && $("mood").value.startsWith("gen:")) {
+    $("mood").value = "gen:" + music; stopListen(); musicUi();
+    $("musicNote").textContent = `AI picked “${STYLES[music].label}” music for this reel. Tap Listen to hear it.`;
+  }
+}
 $("aiBtn").addEventListener("click", async () => {
   msg("");
   if (!$("topic").value.trim()) { msg("First type what the reel is about."); $("topic").focus(); return; }
@@ -203,10 +268,7 @@ $("aiBtn").addEventListener("click", async () => {
     const d = await writeCaptions({ topic: $("topic").value, count: Math.max(1, slides.length || 3), tone: $("tone").value, language: $("lang").value });
     d.captions.forEach((c, i) => { if (slides[i]) slides[i].caption = c; });
     $("post").value = [d.post, d.hashtags.join(" ")].filter(Boolean).join("\n\n");
-    if (STYLES[d.music] && $("mood").value.startsWith("gen:")) {
-      $("mood").value = "gen:" + d.music; stopListen(); musicUi();
-      $("musicNote").textContent = `AI picked “${STYLES[d.music].label}” music for this reel. Tap Listen to hear it.`;
-    }
+    applyMusicPick(d.music);
     render();
     if (!slides.length) msg("Post text is ready. Add photos, then write captions again to place them on the photos.");
   } catch (e) { msg(e.message); }
@@ -218,17 +280,14 @@ const progress = (p, text) => { $("progress").textContent = `${text}… ${Math.r
 
 $("makeBtn").addEventListener("click", async () => {
   if (!slides.length) return;
-  stopPreview(); stopListen();
+  if (anim) stopPreview();
+  stopListen();
   $("makeBtn").disabled = true; $("makeBox").classList.add("working"); $("tabWarn").hidden = false;
-  $("progress").textContent = "Preparing photos…";
+  $("progress").textContent = "Preparing music…";
   try {
-    const scenes = [];
-    for (const s of slides) scenes.push({ img: await loadImage(s.file), caption: s.caption });
-    $("progress").textContent = "Preparing music…";
-    const music = await musicChoice(total());
-    let { blob, type, seconds } = await recordReel({
-      scenes, seconds: perPhoto(), position: $("pos").value, ...music, onProgress: progress
-    });
+    const { musicBuffer, beats = [] } = await musicChoice(total());
+    const p = plan($("beatSync").checked ? beats : []);
+    let { blob, type, seconds } = await recordReel(p, { musicBuffer, onProgress: progress });
     if (type !== "mp4") {
       try { blob = await toMp4(blob, progress); type = "mp4"; }
       catch (e) { console.warn("MP4 conversion failed, keeping WebM", e); }
@@ -236,7 +295,7 @@ $("makeBtn").addEventListener("click", async () => {
     if (resultUrl) URL.revokeObjectURL(resultUrl);
     resultUrl = URL.createObjectURL(blob);
     $("video").src = resultUrl; $("video").hidden = false;
-    $("pvImg").hidden = true; $("pvCap").hidden = true; $("empty").hidden = true;
+    pv.hidden = true; $("empty").hidden = true;
     $("dl").href = resultUrl; $("dl").setAttribute("download", `PallaVideo-reel.${type}`);
     $("dl").textContent = `Download ${type.toUpperCase()}`;
     $("doneTxt").textContent = `✓ Your ${Math.round(seconds)}-second reel is ready` + (type === "mp4" ? "" : " (WebM — convert to MP4 before posting)");
@@ -251,7 +310,7 @@ $("makeBtn").addEventListener("click", async () => {
 });
 
 $("again").addEventListener("click", () => {
-  $("video").pause(); $("video").hidden = true; $("pvCap").hidden = false;
+  $("video").pause(); $("video").hidden = true;
   $("result").classList.remove("show"); $("makeBox").hidden = false; $("pvBtns").hidden = false;
   $("progress").textContent = ""; $("makeBtn").disabled = !slides.length; preview();
 });
@@ -269,13 +328,13 @@ $("imgStyle").innerHTML = Object.entries(IMAGE_STYLES).map(([k, v]) => `<option 
 function renderScenes() {
   $("sceneList").innerHTML = scenePlan.map((s, i) => `
     <li class="${s.state || ""}">
-      <div><textarea data-scene="${i}" maxlength="400" placeholder="${i === 0 ? "e.g. Sunrise over the Ganga in Rishikesh, mist on the water, golden light" : "Describe scene " + (i + 1)}" aria-label="Scene ${i + 1} description">${esc(s.text)}</textarea>
+      <div><textarea data-scene="${i}" maxlength="400" placeholder="${i === 0 ? "e.g. A smiling young woman in a pink blazer opening tall golden doors to a sunlit luxury hall" : "Describe scene " + (i + 1)}" aria-label="Scene ${i + 1} description">${esc(s.text)}</textarea>
         ${s.caption ? `<div class="cap">Caption: ${esc(s.caption)}</div>` : ""}</div>
       <button class="ic rm" data-rmscene="${i}" aria-label="Remove scene ${i + 1}" ${scenePlan.length === 1 || drawing ? "disabled" : ""}>✕</button>
     </li>`).join("");
   $("addScene").hidden = scenePlan.length >= MAX;
 }
-$("sceneList").addEventListener("input", e => { const i = e.target.dataset.scene; if (i != null) scenePlan[i].text = e.target.value; });
+$("sceneList").addEventListener("input", e => { const i = e.target.dataset.scene; if (i != null) { scenePlan[i].text = e.target.value; scenePlan[i].state = ""; } });
 $("sceneList").addEventListener("click", e => { const b = e.target.closest("[data-rmscene]"); if (b) { scenePlan.splice(+b.dataset.rmscene, 1); renderScenes(); } });
 $("addScene").addEventListener("click", () => { scenePlan.push({ text: "", caption: "" }); renderScenes(); $("sceneList").querySelector("li:last-child textarea").focus(); });
 
@@ -292,7 +351,7 @@ $("planBtn").addEventListener("click", async () => {
     renderScenes();
     if (!$("topic").value.trim()) $("topic").value = topic;
     $("post").value = [d.post, d.hashtags.join(" ")].filter(Boolean).join("\n\n");
-    if (STYLES[d.music] && $("mood").value.startsWith("gen:")) { $("mood").value = "gen:" + d.music; stopListen(); musicUi(); }
+    applyMusicPick(d.music);
     $("drawProgress").textContent = "Scenes planned. Edit them if you like, then tap Draw images.";
   } catch (e) { $("drawErr").textContent = e.message; }
   finally { $("planBtn").disabled = false; $("planBtn").textContent = "Plan scenes with AI"; }
@@ -311,11 +370,11 @@ $("drawBtn").addEventListener("click", async () => {
     scenePlan[s.i].state = "busy"; renderScenes();
     $("drawProgress").textContent = `Drawing scene ${s.i + 1} (${n + 1} of ${todo.length})…`;
     try {
-      const file = await drawImage(s.text, {
-        style: $("imgStyle").value,
-        onWait: sec => { $("drawProgress").textContent = `Free service limit — next image in about ${sec} s (${n + 1} of ${todo.length})…`; }
-      });
-      slides.push({ file, url: URL.createObjectURL(file), caption: s.caption || "" });
+      const style = $("imgStyle").value;
+      const file = await drawImage(s.text, { style, format: $("format").value,
+        onWait: sec => { $("drawProgress").textContent = `Free service limit — next image in about ${sec} s (${n + 1} of ${todo.length})…`; } });
+      const added = await addSlide(file, { caption: s.caption || "", prompt: s.text, style });
+      if (!added) throw new Error("The picture couldn't be opened. Please try again.");
       scenePlan[s.i].state = "done"; made++;
       sel = slides.length - 1; render();
     } catch (e) {
@@ -325,7 +384,7 @@ $("drawBtn").addEventListener("click", async () => {
     renderScenes();
   }
   drawing = false; $("drawBtn").textContent = "Draw images"; renderScenes();
-  $("drawProgress").textContent = made ? `✓ ${made} ${made === 1 ? "image" : "images"} added to your scenes.` : "";
+  $("drawProgress").textContent = made ? `✓ ${made} ${made === 1 ? "image" : "images"} added. Don't like one? Tap ↻ on it to redraw.` : "";
 });
 renderScenes();
 

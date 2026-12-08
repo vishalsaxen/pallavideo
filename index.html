@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#ffffff">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Poppins:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Poppins:wght@700&family=Playfair+Display:wght@800&family=Tiro+Devanagari+Hindi&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#fbf6f9;--card:#fff;--ink:#16121f;--soft:#6b6680;--line:#e6e2f0;
@@ -70,8 +70,8 @@ textarea.in{height:auto;min-height:90px;padding:10px 12px;resize:vertical}
 
 /* preview phone */
 .side{position:sticky;top:18px}
-.phone{position:relative;width:100%;max-width:300px;margin:0 auto;aspect-ratio:9/16;border-radius:28px;overflow:hidden;background:#1a1420;border:8px solid var(--ink);box-shadow:0 20px 50px -20px rgba(22,18,31,.5)}
-.phone img,.phone video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.phone{position:relative;width:100%;max-width:var(--pw,300px);margin:0 auto;aspect-ratio:var(--ar,9/16);transition:max-width .3s;border-radius:28px;overflow:hidden;background:#1a1420;border:8px solid var(--ink);box-shadow:0 20px 50px -20px rgba(22,18,31,.5)}
+.phone canvas,.phone video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 .phone img{animation:kb 6s ease-in-out infinite alternate}
 @keyframes kb{to{transform:scale(1.12)}}
 .phone .cap{position:absolute;left:8%;right:8%;padding:10px 14px;border-radius:14px;background:rgba(10,8,30,.62);color:#fff;font-weight:700;text-align:center;font-size:15px;line-height:1.3}
@@ -115,6 +115,9 @@ kbd{font:600 12px Outfit,sans-serif;border:1px solid var(--line);border-bottom-w
 .scenes .cap{font-size:13px;color:var(--soft);margin-top:4px}
 .scenes li.busy textarea{background:#fff8fb}
 .scenes li.done textarea{border-color:#9fdcbc}
+.check{display:flex;align-items:center;gap:10px;margin-top:12px;font-weight:600;font-size:15px;min-height:44px;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--violet)}
+.ic.redo{font-size:16px}
 footer{text-align:center;color:var(--soft);font-size:14px;padding:0 16px 40px}
 @media(max-width:900px){
   main{grid-template-columns:minmax(0,1fr)}
@@ -217,6 +220,15 @@ footer{text-align:center;color:var(--soft);font-size:14px;padding:0 16px 40px}
         <div><label class="f" for="mood">Music</label>
           <select class="in" id="mood"></select></div>
       </div>
+      <div class="row" style="margin-top:12px">
+        <div><label class="f" for="format">Video shape</label>
+          <select class="in" id="format"><option value="9:16">Reel 9:16 (Instagram / Facebook)</option><option value="16:9">Landscape 16:9 (YouTube)</option><option value="1:1">Square 1:1 (Feed post)</option></select></div>
+        <div><label class="f" for="textStyle">Text style</label>
+          <select class="in" id="textStyle"><option value="gold">Golden 3D lyrics</option><option value="bold">Bold white</option><option value="box">Simple box</option></select></div>
+        <div><label class="f" for="effect">Effects</label>
+          <select class="in" id="effect"><option value="golden">Golden glow &amp; light rays</option><option value="sparkle">Soft sparkle</option><option value="none">None</option></select></div>
+      </div>
+      <label class="check"><input type="checkbox" id="beatSync" checked> Sync scene changes and words to the music beat</label>
       <div class="musicbar">
         <button class="btn alt" id="listenBtn" type="button">▶ Listen</button>
         <button class="btn alt" id="newTuneBtn" type="button">New tune</button>
@@ -234,8 +246,7 @@ footer{text-align:center;color:var(--soft);font-size:14px;padding:0 16px 40px}
       <h2 style="text-align:center">Preview</h2>
       <div class="phone" id="phone">
         <div class="empty" id="empty">Add photos to see your reel here</div>
-        <img id="pvImg" alt="" hidden>
-        <div class="cap bottom" id="pvCap"></div>
+        <canvas id="pvCanvas" hidden></canvas>
         <video id="video" controls playsinline hidden></video>
       </div>
       <div class="pv" id="pvBtns">

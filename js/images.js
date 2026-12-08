@@ -2,23 +2,34 @@
 // Anonymous use needs no key; the free tier allows about one image every 15 seconds.
 
 export const IMAGE_STYLES = {
-  photo:      { label: "Photo-realistic",  text: "photorealistic photograph, natural light, sharp focus, high detail" },
-  cinematic:  { label: "Cinematic",        text: "cinematic film still, dramatic lighting, rich colours, shallow depth of field" },
-  illustration:{ label: "Illustration",    text: "beautiful digital illustration, vibrant colours, clean lines" },
-  anime:      { label: "Anime",            text: "anime style artwork, detailed background, soft lighting" },
-  render3d:   { label: "3D cartoon",       text: "3D cartoon render, soft lighting, cute, high detail" },
-  watercolor: { label: "Watercolour",      text: "watercolour painting, soft washes, paper texture" }
+  golden:      { label: "Golden luxury",     text: "elegant luxurious scene, warm golden sunlight, soft glowing light rays, rich warm tones, polished marble and gold details, glamorous and inviting" },
+  bright:      { label: "Bright & cheerful", text: "bright sunny day, vibrant happy colours, cheerful and uplifting mood, clean and fresh" },
+  photo:       { label: "Photo-realistic",   text: "professional photograph, soft natural light, sharp focus, true-to-life colours" },
+  cinematic:   { label: "Cinematic warm",    text: "cinematic film still, warm golden-hour light, gentle depth of field, rich but soft colours" },
+  pastel:      { label: "Pastel dream",      text: "dreamy pastel colours, soft diffused light, airy and gentle, delicate" },
+  illustration:{ label: "Illustration",      text: "beautiful digital illustration, vibrant friendly colours, clean lines, storybook charm" },
+  render3d:    { label: "3D cartoon",        text: "cute 3D animated movie style, soft lighting, friendly characters, colourful" },
+  watercolor:  { label: "Watercolour",       text: "soft watercolour painting, light washes, warm paper texture" }
 };
+
+/* Words added to every picture so results look pleasant and well made */
+const QUALITY = "beautiful, pleasant and positive mood, well lit, well composed, high quality, highly detailed, " +
+                "people look attractive with natural friendly faces and relaxed smiles, correct anatomy, clean background";
+
+/* Pixel size to ask for, per video format */
+export const IMAGE_SIZE = { "9:16": [864, 1536], "16:9": [1536, 864], "1:1": [1152, 1152] };
 
 const GAP_MS = 16000;                       // free tier: one request every ~15 s
 let lastStart = 0;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* Draw one 9:16 image. Returns a File (JPEG). */
-export async function drawImage(prompt, { style = "photo", seed = Math.floor(Math.random() * 1e9), onWait = () => {} } = {}) {
-  const full = `${prompt.trim()}, ${(IMAGE_STYLES[style] || IMAGE_STYLES.photo).text}, vertical composition, no text, no watermark`;
+export async function drawImage(prompt, { style = "golden", format = "9:16", seed = Math.floor(Math.random() * 1e9), onWait = () => {} } = {}) {
+  const [w, h] = IMAGE_SIZE[format] || IMAGE_SIZE["9:16"];
+  const shape = w > h ? "wide landscape composition" : w < h ? "tall vertical composition" : "square composition";
+  const full = `${prompt.trim()}, ${(IMAGE_STYLES[style] || IMAGE_STYLES.golden).text}, ${QUALITY}, ${shape}`;
   const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(full)}` +
-              `?width=768&height=1344&seed=${seed}&nologo=true&referrer=pallavideo`;
+              `?width=${w}&height=${h}&seed=${seed}&model=flux&nologo=true&referrer=pallavideo`;
 
   for (let attempt = 1; attempt <= 3; attempt++) {
     const wait = lastStart + GAP_MS - Date.now();

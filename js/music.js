@@ -1,11 +1,11 @@
 // PallaVideo — royalty-free music generated in the browser (Web Audio).
 // Every style can make endless variations (the "seed"). Nothing is downloaded and there is no copyright risk.
 
-export const STYLES = {
+export const STYLES = {  // bpm is also used for beat sync
   happy:      { label: "Happy pop",         bpm: 118, scale: "major", prog: [0, 4, 5, 3], root: 60, parts: ["pluckArp", "bass", "kick4", "clap", "hat8"] },
   chill:      { label: "Lo-fi chill",       bpm: 80,  scale: "major", prog: [1, 4, 0, 5], root: 57, seventh: true, parts: ["pianoMel", "pad", "bassSoft", "kickLofi", "snareLofi", "hat8soft"] },
-  cinematic:  { label: "Cinematic",         bpm: 68,  scale: "minor", prog: [0, 5, 2, 6], root: 50, parts: ["pad", "drone", "pianoSlow", "boom"] },
-  energetic:  { label: "Energetic EDM",     bpm: 128, scale: "minor", prog: [0, 5, 2, 6], root: 57, parts: ["stab", "bassOff", "kick4", "clap", "hat16"] },
+  cinematic:  { label: "Cinematic uplifting", bpm: 76, scale: "major", prog: [0, 4, 5, 3], root: 55, parts: ["pad", "pianoArp", "bassSoft", "boom"] },
+  energetic:  { label: "Energetic EDM",     bpm: 124, scale: "major", prog: [5, 3, 0, 4], root: 57, parts: ["stab", "bassOff", "kick4", "clap", "hat16"] },
   romantic:   { label: "Romantic piano",    bpm: 84,  scale: "major", prog: [0, 5, 3, 4], root: 60, parts: ["pianoArp", "pad", "bassSoft"] },
   devotional: { label: "Indian devotional", bpm: 72,  scale: "yaman", prog: [0, 0, 4, 0], root: 50, parts: ["tanpura", "sitar", "tabla"] }
 };
@@ -113,8 +113,8 @@ export async function generateMusic(styleKey, seconds, seed = 1) {
           melodyNotes(deg, 4).forEach((m, i) => m != null && piano(note(m), t0 + i * beat, beat * 1.5, 0.12));
           break;
         case "pad":
-          ch.forEach(d => { tone({ type: "sawtooth", f: freq(note(d)), t: t0, dur: bar, a: 0.8, d: 1, s: 0.8, r: 0.9, gain: 0.035, detune: -8, lp: 1100, pan: -0.4 });
-                            tone({ type: "sawtooth", f: freq(note(d)), t: t0, dur: bar, a: 0.8, d: 1, s: 0.8, r: 0.9, gain: 0.035, detune: 8, lp: 1100, pan: 0.4 }); });
+          ch.forEach(d => { tone({ type: "sawtooth", f: freq(note(d)), t: t0, dur: bar, a: 0.8, d: 1, s: 0.8, r: 0.9, gain: 0.03, detune: -8, lp: 900, pan: -0.4 });
+                            tone({ type: "triangle", f: freq(note(d) + 12), t: t0, dur: bar, a: 0.8, d: 1, s: 0.8, r: 0.9, gain: 0.04, detune: 8, pan: 0.4 }); });
           break;
         case "drone":
           tone({ type: "sawtooth", f: freq(note(deg) - 24), t: t0, dur: bar, a: 1, d: 1, s: 0.9, r: 1, gain: 0.06, lp: 400 });
@@ -158,14 +158,15 @@ export async function generateMusic(styleKey, seconds, seed = 1) {
           break;
         case "tanpura":                                   // Pa – Sa – Sa – Sa (low)
           [note(4) - 12, note(7) - 12, note(7) - 12, note(0) - 12].forEach((m, i) =>
-            tone({ type: "sawtooth", f: freq(m), t: t0 + i * beat, dur: beat * 2.6, a: 0.02, d: 1.5, s: 0.4, r: 1.2, gain: 0.05, lp: 1400, pan: (i - 1.5) * 0.2 }));
+            tone({ type: "sawtooth", f: freq(m), t: t0 + i * beat, dur: beat * 2.6, a: 0.02, d: 1.5, s: 0.4, r: 1.2, gain: 0.045, lp: 900, pan: (i - 1.5) * 0.2 }));
           break;
         case "sitar": {
           let cur = 7 + Math.floor(R() * 5);
           for (let i = 0; i < 8; i++) {
             if (R() < 0.25 && i) continue;
             cur = Math.max(5, Math.min(14, cur + [-1, 1, -2, 1, 2][Math.floor(R() * 5)]));
-            tone({ type: "sawtooth", f: freq(note(cur)), t: t0 + i * beat / 2, dur: beat * 0.45, a: 0.003, d: 0.35, s: 0.1, r: 0.25, gain: 0.07, lp: 2400 });
+            tone({ type: "triangle", f: freq(note(cur)), t: t0 + i * beat / 2, dur: beat * 0.45, a: 0.003, d: 0.35, s: 0.1, r: 0.25, gain: 0.11 });
+            tone({ type: "sawtooth", f: freq(note(cur)), t: t0 + i * beat / 2, dur: beat * 0.3, a: 0.003, d: 0.2, s: 0, r: 0.15, gain: 0.025, lp: 1600 });
           }
           break;
         }
