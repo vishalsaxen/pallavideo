@@ -1,6 +1,7 @@
 // PallaVideo — page logic (runs fully in the browser, works on GitHub Pages)
 import { loadImage, recordReel, toMp4 } from "./renderer.js";
-import { writeCaptions, getKey, setKey } from "./ai.js";
+import { writeCaptions, writeScenes, getKey, setKey } from "./ai.js";
+import { drawImage, IMAGE_STYLES } from "./images.js";
 import { generateMusic, STYLES } from "./music.js";
 
 const $ = id => document.getElementById(id);
@@ -259,5 +260,73 @@ $("copyPost").addEventListener("click", async e => {
   catch { $("post").select(); e.target.textContent = "Press Ctrl+C to copy"; }
   setTimeout(() => (e.target.textContent = "Copy post text"), 1800);
 });
+
+/* ---------- AI-drawn scenes ---------- */
+let scenePlan = [{ text: "", caption: "" }, { text: "", caption: "" }, { text: "", caption: "" }];
+let drawing = false;
+$("imgStyle").innerHTML = Object.entries(IMAGE_STYLES).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("");
+
+function renderScenes() {
+  $("sceneList").innerHTML = scenePlan.map((s, i) => `
+    <li class="${s.state || ""}">
+      <div><textarea data-scene="${i}" maxlength="400" placeholder="${i === 0 ? "e.g. Sunrise over the Ganga in Rishikesh, mist on the water, golden light" : "Describe scene " + (i + 1)}" aria-label="Scene ${i + 1} description">${esc(s.text)}</textarea>
+        ${s.caption ? `<div class="cap">Caption: ${esc(s.caption)}</div>` : ""}</div>
+      <button class="ic rm" data-rmscene="${i}" aria-label="Remove scene ${i + 1}" ${scenePlan.length === 1 || drawing ? "disabled" : ""}>✕</button>
+    </li>`).join("");
+  $("addScene").hidden = scenePlan.length >= MAX;
+}
+$("sceneList").addEventListener("input", e => { const i = e.target.dataset.scene; if (i != null) scenePlan[i].text = e.target.value; });
+$("sceneList").addEventListener("click", e => { const b = e.target.closest("[data-rmscene]"); if (b) { scenePlan.splice(+b.dataset.rmscene, 1); renderScenes(); } });
+$("addScene").addEventListener("click", () => { scenePlan.push({ text: "", caption: "" }); renderScenes(); $("sceneList").querySelector("li:last-child textarea").focus(); });
+
+$("planBtn").addEventListener("click", async () => {
+  $("drawErr").textContent = "";
+  const topic = $("sceneTopic").value.trim();
+  if (!topic) { $("drawErr").textContent = "Type the reel topic first."; $("sceneTopic").focus(); return; }
+  if (!getKey()) { $("keyIn").value = ""; $("keyDlg").showModal(); return; }
+  $("planBtn").disabled = true; $("planBtn").textContent = "Planning…";
+  try {
+    const d = await writeScenes({ topic, count: Math.max(3, scenePlan.filter(s => s.text.trim()).length || 3), tone: $("tone").value, language: $("lang").value });
+    if (!d.scenes.length) throw new Error("The AI didn't return any scenes. Please try again.");
+    scenePlan = d.scenes.map(s => ({ text: s.image, caption: s.caption }));
+    renderScenes();
+    if (!$("topic").value.trim()) $("topic").value = topic;
+    $("post").value = [d.post, d.hashtags.join(" ")].filter(Boolean).join("\n\n");
+    if (STYLES[d.music] && $("mood").value.startsWith("gen:")) { $("mood").value = "gen:" + d.music; stopListen(); musicUi(); }
+    $("drawProgress").textContent = "Scenes planned. Edit them if you like, then tap Draw images.";
+  } catch (e) { $("drawErr").textContent = e.message; }
+  finally { $("planBtn").disabled = false; $("planBtn").textContent = "Plan scenes with AI"; }
+});
+
+$("drawBtn").addEventListener("click", async () => {
+  if (drawing) { drawing = false; $("drawBtn").textContent = "Stopping…"; return; }
+  $("drawErr").textContent = "";
+  const todo = scenePlan.map((s, i) => ({ ...s, i })).filter(s => s.text.trim() && s.state !== "done");
+  if (!todo.length) { $("drawErr").textContent = scenePlan.some(s => s.state === "done") ? "All scenes are drawn. Edit or add a scene to draw more." : "Describe at least one scene first."; return; }
+  if (slides.length + todo.length > MAX) { $("drawErr").textContent = `That would make more than ${MAX} scenes. Remove some photos or scenes first.`; return; }
+  drawing = true; $("drawBtn").textContent = "Stop drawing"; renderScenes();
+  let made = 0;
+  for (const [n, s] of todo.entries()) {
+    if (!drawing) break;
+    scenePlan[s.i].state = "busy"; renderScenes();
+    $("drawProgress").textContent = `Drawing scene ${s.i + 1} (${n + 1} of ${todo.length})…`;
+    try {
+      const file = await drawImage(s.text, {
+        style: $("imgStyle").value,
+        onWait: sec => { $("drawProgress").textContent = `Free service limit — next image in about ${sec} s (${n + 1} of ${todo.length})…`; }
+      });
+      slides.push({ file, url: URL.createObjectURL(file), caption: s.caption || "" });
+      scenePlan[s.i].state = "done"; made++;
+      sel = slides.length - 1; render();
+    } catch (e) {
+      scenePlan[s.i].state = ""; $("drawErr").textContent = `Scene ${s.i + 1}: ${e.message}`;
+      break;
+    }
+    renderScenes();
+  }
+  drawing = false; $("drawBtn").textContent = "Draw images"; renderScenes();
+  $("drawProgress").textContent = made ? `✓ ${made} ${made === 1 ? "image" : "images"} added to your scenes.` : "";
+});
+renderScenes();
 
 render();

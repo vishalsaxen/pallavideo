@@ -107,6 +107,14 @@ dialog::backdrop{background:rgba(22,18,31,.45)}
 kbd{font:600 12px Outfit,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:#fff}
 .musicbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}
 .musicbar .note{margin:0;flex-basis:100%}
+.plan{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}
+.scenes{list-style:none;margin:14px 0 4px;padding:0;display:grid;gap:10px;counter-reset:sc}
+.scenes li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start}
+.scenes li::before{counter-increment:sc;content:counter(sc);width:28px;height:28px;border-radius:50%;background:var(--pink);color:var(--ink);font-weight:700;display:grid;place-items:center;margin-top:8px;font-size:14px}
+.scenes textarea{width:100%;min-height:64px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;resize:vertical}
+.scenes .cap{font-size:13px;color:var(--soft);margin-top:4px}
+.scenes li.busy textarea{background:#fff8fb}
+.scenes li.done textarea{border-color:#9fdcbc}
 footer{text-align:center;color:var(--soft);font-size:14px;padding:0 16px 40px}
 @media(max-width:900px){
   main{grid-template-columns:minmax(0,1fr)}
@@ -115,6 +123,7 @@ footer{text-align:center;color:var(--soft);font-size:14px;padding:0 16px 40px}
   .bar small{display:none}
 }
 @media(max-width:600px){
+  .plan{grid-template-columns:minmax(0,1fr)}
   .row{grid-template-columns:minmax(0,1fr)}
   .ai{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .ai .topic{grid-column:1/-1}
@@ -150,6 +159,26 @@ footer{text-align:center;color:var(--soft);font-size:14px;padding:0 16px 40px}
         <a class="btn alt" id="magnificBtn" href="https://www.magnific.com/app/ai-image-generator" target="_blank" rel="noopener">Open Magnific ↗</a>
       </div>
       <ul class="slides" id="slides"></ul>
+    </section>
+
+    <!-- 1b. AI-drawn scenes -->
+    <section class="card" id="drawCard">
+      <h2><span class="step">✦</span>Or describe your scenes — AI draws them</h2>
+      <p class="sub">Write what each scene should show. PallaVideo draws a 9:16 picture for each one and adds it to your scenes above.</p>
+      <div class="plan">
+        <div class="topic"><label class="f" for="sceneTopic">Reel topic (optional — for AI planning)</label>
+          <input class="in" id="sceneTopic" placeholder="e.g. A day at Rishikesh with family"></div>
+        <button class="btn alt" id="planBtn" type="button">Plan scenes with AI</button>
+      </div>
+      <ol class="scenes" id="sceneList"></ol>
+      <button class="link" id="addScene" type="button">+ Add scene</button>
+      <div class="row" style="margin-top:12px">
+        <div><label class="f" for="imgStyle">Picture style</label><select class="in" id="imgStyle"></select></div>
+        <div style="grid-column:span 2;display:flex;align-items:end"><button class="btn grad" id="drawBtn" type="button" style="width:100%">Draw images</button></div>
+      </div>
+      <p class="err" id="drawErr" role="alert"></p>
+      <p class="progress" id="drawProgress" role="status" aria-live="polite" style="text-align:left"></p>
+      <p class="note">Pictures come from the free <a href="https://pollinations.ai" target="_blank" rel="noopener">Pollinations.ai</a> service: about one image every 15 seconds, and they may carry a small watermark. Check its terms before using the pictures commercially.</p>
     </section>
 
     <!-- 2. Captions with AI -->
