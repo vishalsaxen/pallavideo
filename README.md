@@ -9,6 +9,7 @@ Turn photos, captions and music into vertical reels (1080×1920 MP4) for Instagr
 ## Features
 
 - Upload up to 10 photos. Each one becomes a scene with a slow zoom and smooth fades.
+- No photos? The **Open Magnific** button opens the Magnific AI image generator. Download the image and add it, or copy it and press Ctrl+V on the page.
 - Captions on each scene: type them, or let AI (Claude) write captions, a post text and hashtags in English, Hindi or Hinglish.
 - Music moods (happy, calm, energetic), caption position (top, middle, bottom), and 2–6 seconds per photo.
 - Live preview, then **Create reel** and download the MP4.

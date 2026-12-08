@@ -54,6 +54,16 @@ const drop = $("drop");
 ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
 drop.addEventListener("drop", e => addFiles(e.dataTransfer.files));
 
+/* Paste images (e.g. copied from Magnific) with Ctrl+V / Cmd+V */
+document.addEventListener("paste", e => {
+  if (e.target.closest && e.target.closest("input, textarea")) return;   // normal text paste
+  const files = [...(e.clipboardData?.items || [])].filter(i => i.kind === "file" && i.type.startsWith("image/")).map(i => i.getAsFile()).filter(Boolean);
+  if (!files.length) return;
+  e.preventDefault();
+  const named = files.map((f, i) => new File([f], f.name && f.name !== "image.png" ? f.name : `pasted-${Date.now()}-${i}.png`, { type: f.type }));
+  addFiles(named);
+});
+
 $("slides").addEventListener("input", e => {
   const i = e.target.dataset.cap; if (i == null) return;
   slides[i].caption = e.target.value; sel = +i; preview();

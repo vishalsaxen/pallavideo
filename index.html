@@ -100,6 +100,11 @@ dialog::backdrop{background:rgba(22,18,31,.45)}
 .dlg p{margin:0 0 12px;color:var(--soft);font-size:15px}
 .dlg .acts{justify-content:flex-end}
 .warn{font-size:14px;color:#8a5a00;background:#fff6e0;border-radius:12px;padding:10px 12px;margin-top:12px}
+.aiimg{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:12px;padding:12px 14px;border-radius:14px;background:#fff0f6;border:1px solid #ffd6e8}
+.aiimg b{display:block}
+.aiimg span{font-size:14px;color:var(--soft)}
+.aiimg .btn{flex:none}
+kbd{font:600 12px Outfit,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:#fff}
 footer{text-align:center;color:var(--soft);font-size:14px;padding:0 16px 40px}
 @media(max-width:900px){
   main{grid-template-columns:minmax(0,1fr)}
@@ -131,11 +136,16 @@ footer{text-align:center;color:var(--soft);font-size:14px;padding:0 16px 40px}
     <!-- 1. Photos -->
     <section class="card">
       <h2><span class="step">1</span>Add your photos</h2>
-      <p class="sub">Up to 10 photos (JPG, PNG or WebP). Each photo becomes one scene of your reel.</p>
+      <p class="sub">Up to 10 photos or AI images (JPG, PNG or WebP). Each photo becomes one scene of your reel.</p>
       <div class="drop" id="drop">
         <b>Drag photos here</b><span>or</span><br>
         <label class="btn" for="files">Choose photos</label>
         <input type="file" id="files" accept="image/jpeg,image/png,image/webp" multiple hidden>
+      </div>
+      <div class="aiimg">
+        <div><b>No photos? Create AI images</b>
+          <span>Make an image in Magnific, download it, then add it above. On a computer you can also copy an image and press <kbd>Ctrl</kbd>+<kbd>V</kbd> here.</span></div>
+        <a class="btn alt" id="magnificBtn" href="https://www.magnific.com/app/ai-image-generator" target="_blank" rel="noopener">Open Magnific ↗</a>
       </div>
       <ul class="slides" id="slides"></ul>
     </section>
