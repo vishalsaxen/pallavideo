@@ -1,12 +1,17 @@
 // PallaVideo — page logic (runs fully in the browser, works on GitHub Pages)
 import { loadImage, recordReel, toMp4 } from "./renderer.js";
 import { writeCaptions, getKey, setKey } from "./ai.js";
+import { generateMusic, STYLES } from "./music.js";
 
 const $ = id => document.getElementById(id);
 const MAX = 10;
 let slides = [];          // { file, url, caption }
 let sel = 0, playing = null, musicList = {}, resultUrl = null;
+let uploaded = null;      // { url, name } of the user's own audio
+const seeds = {};         // current variation per generated music style
 
+const total = () => +$("length").value;                                    // whole reel, seconds
+const perPhoto = () => slides.length ? total() / slides.length : total();  // seconds per scene
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const msg = t => { $("aiErr").textContent = t; };
 
@@ -35,7 +40,9 @@ function render() {
     </li>`).join("");
   $("makeBtn").disabled = !slides.length;
   $("playBtn").disabled = !slides.length;
-  $("len").textContent = `Reel length: ${slides.length * +$("secs").value} seconds (${slides.length} ${slides.length === 1 ? "scene" : "scenes"})`;
+  $("len").textContent = slides.length
+    ? `Reel length: ${total()} seconds · ${slides.length} ${slides.length === 1 ? "scene" : "scenes"} · each photo shows for ${perPhoto().toFixed(1)} s`
+    : `Reel length: ${total()} seconds`;
   preview();
 }
 function preview() {
@@ -60,8 +67,7 @@ document.addEventListener("paste", e => {
   const files = [...(e.clipboardData?.items || [])].filter(i => i.kind === "file" && i.type.startsWith("image/")).map(i => i.getAsFile()).filter(Boolean);
   if (!files.length) return;
   e.preventDefault();
-  const named = files.map((f, i) => new File([f], f.name && f.name !== "image.png" ? f.name : `pasted-${Date.now()}-${i}.png`, { type: f.type }));
-  addFiles(named);
+  addFiles(files.map((f, i) => new File([f], f.name && f.name !== "image.png" ? f.name : `pasted-${Date.now()}-${i}.png`, { type: f.type })));
 });
 
 $("slides").addEventListener("input", e => {
@@ -80,21 +86,84 @@ $("slides").addEventListener("click", e => {
 });
 
 /* ---------- settings ---------- */
-$("secs").addEventListener("input", () => { $("secsV").textContent = $("secs").value + " s"; render(); });
+$("length").addEventListener("change", render);
 $("pos").addEventListener("change", preview);
 
-fetch("music/index.json").then(r => r.json()).then(d => {
-  musicList = d;
-  const moods = Object.keys(d).filter(k => !k.startsWith("_") && Array.isArray(d[k]) && d[k].length);
-  moods.forEach(m => $("mood").insertAdjacentHTML("beforeend", `<option value="${esc(m)}">${esc(m[0].toUpperCase() + m.slice(1))}</option>`));
-  if (moods.length) $("mood").value = moods.includes("happy") ? "happy" : moods[0];
-}).catch(() => {});
-
-function musicUrl() {
-  const m = $("mood").value, files = musicList[m];
-  if (!files || !files.length) return null;
-  return `music/${m}/${encodeURIComponent(files[Math.floor(Math.random() * files.length)])}`;
+/* ---------- music ---------- */
+function fillMusic(selected) {
+  const lib = Object.keys(musicList).filter(k => !k.startsWith("_") && Array.isArray(musicList[k]) && musicList[k].length);
+  $("mood").innerHTML =
+    `<optgroup label="Generated music (royalty-free)">${Object.entries(STYLES).map(([k, v]) => `<option value="gen:${k}">${esc(v.label)}</option>`).join("")}</optgroup>` +
+    (uploaded ? `<optgroup label="Your audio"><option value="upload">${esc(uploaded.name)}</option></optgroup>` : "") +
+    (lib.length ? `<optgroup label="Music library">${lib.map(m => `<option value="lib:${esc(m)}">${esc(m[0].toUpperCase() + m.slice(1))}</option>`).join("")}</optgroup>` : "") +
+    `<option value="none">No music</option>`;
+  $("mood").value = selected && [...$("mood").options].some(o => o.value === selected) ? selected : "gen:happy";
+  musicUi();
 }
+function musicUi() {
+  const v = $("mood").value;
+  $("newTuneBtn").hidden = !v.startsWith("gen:");
+  $("listenBtn").disabled = v === "none";
+  $("musicNote").textContent = v.startsWith("gen:") ? "Generated music is royalty-free and different every time you tap “New tune”."
+    : v === "upload" ? "Your audio loops or is cut to fit the reel, with a fade at the end. Use only music you have the rights to."
+    : v === "none" ? "The reel will have no sound." : "Music from the library loops to fit the reel.";
+}
+fillMusic();
+fetch("music/index.json").then(r => r.json()).then(d => { musicList = d; fillMusic($("mood").value); }).catch(() => {});
+
+/* What the renderer should use for music */
+async function musicChoice(seconds) {
+  const v = $("mood").value;
+  if (v.startsWith("gen:")) { const k = v.slice(4); return { musicBuffer: await generateMusic(k, seconds, seeds[k] || 1) }; }
+  if (v === "upload" && uploaded) return { musicUrl: uploaded.url };
+  if (v.startsWith("lib:")) {
+    const m = v.slice(4), files = musicList[m] || [];
+    if (files.length) return { musicUrl: `music/${m}/${encodeURIComponent(files[Math.floor(Math.random() * files.length)])}` };
+  }
+  return {};
+}
+
+/* Listen before making the reel */
+let listenCtx = null, listenEl = null, listening = false;
+function stopListen() {
+  listening = false;
+  if (listenCtx) { listenCtx.close(); listenCtx = null; }
+  if (listenEl) { listenEl.pause(); listenEl = null; }
+  $("listenBtn").textContent = "▶ Listen";
+}
+async function listen() {
+  listening = true;
+  $("listenBtn").textContent = "■ Stop";
+  const v = $("mood").value;
+  try {
+    if (v.startsWith("gen:")) {
+      $("musicNote").textContent = "Making the tune…";
+      const { musicBuffer } = await musicChoice(Math.min(total(), 15));
+      musicUi();
+      if (!listening) return;
+      listenCtx = new AudioContext();
+      const src = listenCtx.createBufferSource(); src.buffer = musicBuffer;
+      src.connect(listenCtx.destination); src.onended = stopListen; src.start();
+    } else {
+      const { musicUrl } = await musicChoice(15);
+      if (!musicUrl || !listening) { stopListen(); return; }
+      listenEl = new Audio(musicUrl); listenEl.onended = stopListen;
+      await listenEl.play();
+    }
+  } catch (e) { console.warn(e); stopListen(); $("musicNote").textContent = "That audio couldn't be played."; }
+}
+$("listenBtn").addEventListener("click", () => listening ? stopListen() : listen());
+$("mood").addEventListener("change", () => { stopListen(); musicUi(); });
+$("newTuneBtn").addEventListener("click", () => {
+  const k = $("mood").value.slice(4); seeds[k] = (seeds[k] || 1) + 1;
+  stopListen(); listen();
+});
+$("audioIn").addEventListener("change", e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  if (uploaded) URL.revokeObjectURL(uploaded.url);
+  uploaded = { url: URL.createObjectURL(f), name: f.name.length > 40 ? f.name.slice(0, 37) + "…" : f.name };
+  stopListen(); fillMusic("upload");
+});
 
 /* ---------- preview play ---------- */
 function stopPreview() { if (playing) { clearInterval(playing); playing = null; $("playBtn").textContent = "▶ Play preview"; } }
@@ -105,7 +174,7 @@ $("playBtn").addEventListener("click", () => {
   playing = setInterval(() => {
     if (sel >= slides.length - 1) { stopPreview(); return; }
     sel++; preview();
-  }, +$("secs").value * 1000);
+  }, perPhoto() * 1000);
 });
 
 /* ---------- AI key ---------- */
@@ -123,7 +192,7 @@ $("keyDlg").addEventListener("close", () => {
 });
 showKey();
 
-/* ---------- AI captions ---------- */
+/* ---------- AI captions (+ Claude picks a music style) ---------- */
 $("aiBtn").addEventListener("click", async () => {
   msg("");
   if (!$("topic").value.trim()) { msg("First type what the reel is about."); $("topic").focus(); return; }
@@ -133,6 +202,10 @@ $("aiBtn").addEventListener("click", async () => {
     const d = await writeCaptions({ topic: $("topic").value, count: Math.max(1, slides.length || 3), tone: $("tone").value, language: $("lang").value });
     d.captions.forEach((c, i) => { if (slides[i]) slides[i].caption = c; });
     $("post").value = [d.post, d.hashtags.join(" ")].filter(Boolean).join("\n\n");
+    if (STYLES[d.music] && $("mood").value.startsWith("gen:")) {
+      $("mood").value = "gen:" + d.music; stopListen(); musicUi();
+      $("musicNote").textContent = `AI picked “${STYLES[d.music].label}” music for this reel. Tap Listen to hear it.`;
+    }
     render();
     if (!slides.length) msg("Post text is ready. Add photos, then write captions again to place them on the photos.");
   } catch (e) { msg(e.message); }
@@ -144,15 +217,16 @@ const progress = (p, text) => { $("progress").textContent = `${text}… ${Math.r
 
 $("makeBtn").addEventListener("click", async () => {
   if (!slides.length) return;
-  stopPreview();
+  stopPreview(); stopListen();
   $("makeBtn").disabled = true; $("makeBox").classList.add("working"); $("tabWarn").hidden = false;
   $("progress").textContent = "Preparing photos…";
   try {
     const scenes = [];
     for (const s of slides) scenes.push({ img: await loadImage(s.file), caption: s.caption });
-    const seconds = +$("secs").value;
-    let { blob, type, seconds: total } = await recordReel({
-      scenes, seconds, position: $("pos").value, musicUrl: musicUrl(), onProgress: progress
+    $("progress").textContent = "Preparing music…";
+    const music = await musicChoice(total());
+    let { blob, type, seconds } = await recordReel({
+      scenes, seconds: perPhoto(), position: $("pos").value, ...music, onProgress: progress
     });
     if (type !== "mp4") {
       try { blob = await toMp4(blob, progress); type = "mp4"; }
@@ -164,7 +238,7 @@ $("makeBtn").addEventListener("click", async () => {
     $("pvImg").hidden = true; $("pvCap").hidden = true; $("empty").hidden = true;
     $("dl").href = resultUrl; $("dl").setAttribute("download", `PallaVideo-reel.${type}`);
     $("dl").textContent = `Download ${type.toUpperCase()}`;
-    $("doneTxt").textContent = `✓ Your ${total}-second reel is ready` + (type === "mp4" ? "" : " (WebM — convert to MP4 before posting)");
+    $("doneTxt").textContent = `✓ Your ${Math.round(seconds)}-second reel is ready` + (type === "mp4" ? "" : " (WebM — convert to MP4 before posting)");
     $("result").classList.add("show"); $("makeBox").hidden = true; $("pvBtns").hidden = true;
   } catch (e) {
     console.error(e);

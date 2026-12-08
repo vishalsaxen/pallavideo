@@ -21,7 +21,8 @@ Language: ${language}
 Return ONLY JSON, no other text, in this shape:
 {"captions": [${n} strings, one per photo, each at most 8 words, no hashtags, no emojis],
  "post": "a 1-2 sentence post caption for the reel",
- "hashtags": [6 to 10 relevant hashtags, each starting with #]}`;
+ "hashtags": [6 to 10 relevant hashtags, each starting with #],
+ "music": one of "happy", "chill", "cinematic", "energetic", "romantic", "devotional" — the background music style that best fits this reel}`;
 
   let res;
   try {
@@ -51,6 +52,7 @@ Return ONLY JSON, no other text, in this shape:
   return {
     captions,
     post: String(out.post || ""),
-    hashtags: (Array.isArray(out.hashtags) ? out.hashtags : []).map(h => String(h).replace(/\s+/g, "")).filter(Boolean)
+    hashtags: (Array.isArray(out.hashtags) ? out.hashtags : []).map(h => String(h).replace(/\s+/g, "")).filter(Boolean),
+    music: String(out.music || "").toLowerCase().trim()
   };
 }

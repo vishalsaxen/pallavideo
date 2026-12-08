@@ -77,7 +77,7 @@ function pickMime() {
 }
 
 /* Record the whole reel. Returns { blob, type: "mp4"|"webm" } */
-export async function recordReel({ scenes, seconds, position, musicUrl, onProgress = () => {} }) {
+export async function recordReel({ scenes, seconds, position, musicUrl, musicBuffer, onProgress = () => {} }) {
   if (!window.MediaRecorder) throw new Error("This browser can't record video. Please use Chrome, Edge, Safari or Firefox.");
   await document.fonts.load(`700 64px ${CAPTION_FONT}`);
   await document.fonts.load(`700 64px ${CAPTION_FONT}`, "गंगा");
@@ -90,13 +90,13 @@ export async function recordReel({ scenes, seconds, position, musicUrl, onProgre
   const total = scenes.length * seconds;
   const stream = canvas.captureStream(FPS);
 
-  // music
+  // music: a generated AudioBuffer, or an audio file (uploaded / library) that loops to fit
   let audioCtx = null, gain = null, source = null;
-  if (musicUrl) {
+  if (musicBuffer || musicUrl) {
     try {
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const buf = await audioCtx.decodeAudioData(await (await fetch(musicUrl)).arrayBuffer());
-      source = audioCtx.createBufferSource(); source.buffer = buf; source.loop = true;
+      const buf = musicBuffer || await audioCtx.decodeAudioData(await (await fetch(musicUrl)).arrayBuffer());
+      source = audioCtx.createBufferSource(); source.buffer = buf; source.loop = !musicBuffer;
       gain = audioCtx.createGain();
       const dest = audioCtx.createMediaStreamDestination();
       source.connect(gain).connect(dest);

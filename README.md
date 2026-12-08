@@ -11,7 +11,12 @@ Turn photos, captions and music into vertical reels (1080×1920 MP4) for Instagr
 - Upload up to 10 photos. Each one becomes a scene with a slow zoom and smooth fades.
 - No photos? The **Open Magnific** button opens the Magnific AI image generator. Download the image and add it, or copy it and press Ctrl+V on the page.
 - Captions on each scene: type them, or let AI (Claude) write captions, a post text and hashtags in English, Hindi or Hinglish.
-- Music moods (happy, calm, energetic), caption position (top, middle, bottom), and 2–6 seconds per photo.
+- **Reel length:** 10, 15, 20 or 30 seconds, shared evenly across your photos.
+- **Music:**
+  - **Generated in the browser:** 6 royalty-free styles (Happy pop, Lo-fi chill, Cinematic, Energetic EDM, Romantic piano, Indian devotional). Tap **New tune** for a fresh variation.
+  - **AI picks the style:** when Claude writes the captions, it also chooses the music style that fits.
+  - **Your own audio:** upload any audio file. It loops or is cut to fit, with a fade at the end.
+- Caption position: top, middle or bottom.
 - Live preview, then **Create reel** and download the MP4.
 
 ## How it works
@@ -21,8 +26,9 @@ Turn photos, captions and music into vertical reels (1080×1920 MP4) for Instagr
 | `index.html` | The page |
 | `js/app.js` | Page logic: photos, preview, settings, create |
 | `js/renderer.js` | Draws each frame on a canvas, records it with the music (MediaRecorder), and converts to MP4 with ffmpeg.wasm when needed |
-| `js/ai.js` | AI captions with Claude, using the user's own API key |
-| `music/` | Music by mood, listed in `music/index.json` |
+| `js/ai.js` | AI captions with Claude, using the user's own API key (Claude also suggests the music style) |
+| `js/music.js` | Royalty-free music generator (Web Audio): 6 styles, endless variations |
+| `music/` | Optional music library, listed in `music/index.json` |
 | `vendor/` | ffmpeg.wasm (see `vendor/README.md` for licences) |
 | `server/` | Optional older version that renders on a Node.js server (not used by GitHub Pages) |
 
@@ -34,10 +40,13 @@ Click **AI settings** and paste a Claude API key from [console.anthropic.com](ht
 
 ## Adding music
 
-1. Put licensed `.mp3` files into a mood folder, for example `music/happy/my-track.mp3`. You can also create a new folder for a new mood.
-2. Add the file name to `music/index.json`, for example `"happy": ["starter-happy.mp3", "my-track.mp3"]`.
+You have three choices:
 
-The starter tracks are simple generated tones. Use music you have the rights to, because popular songs can get reels muted or blocked.
+- **Generated:** pick a style and tap **New tune** until you like it. No files are needed, and there's no copyright risk.
+- **Upload:** tap **Upload my audio**. The file stays on your device.
+- **Library (optional):** put licensed `.mp3` files in a folder such as `music/wedding/song.mp3` and list them in `music/index.json`, for example `"wedding": ["song.mp3"]`. They then appear under "Music library".
+
+Use only music you have the rights to, because popular songs can get reels muted or blocked.
 
 ## Run locally
 
