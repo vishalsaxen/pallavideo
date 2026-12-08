@@ -1,5 +1,7 @@
 # PallaVideo
 
+<img src="public/img/logo-512.png" alt="PallaVideo logo" width="160">
+
 Turn photos, captions and music into vertical reels (1080×1920 MP4) ready for Instagram and Facebook.
 
 - Upload up to 10 photos. Each one becomes a scene with a slow zoom and smooth fades.
