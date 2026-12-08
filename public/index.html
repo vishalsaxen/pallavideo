@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PallaVideo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f6f4fb;--card:#fff;--ink:#16121f;--soft:#6b6680;--line:#e6e2f0;
+  --violet:#6c3bff;--coral:#ff5a5f;--ok:#14a05c;
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+a.btn{text-decoration:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--violet);outline-offset:2px}
+header{background:var(--ink);color:#fff}
+.bar{max-width:1200px;margin:0 auto;padding:14px max(4vw,16px);display:flex;align-items:center;gap:12px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:22px;letter-spacing:-.01em}
+.logo i{flex:none;width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--violet),var(--coral));display:grid;place-items:center}
+.bar small{color:#b9b3cc;margin-left:auto;font-size:14px}
+main{max-width:1200px;margin:0 auto;padding:26px max(4vw,16px) 60px;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:26px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;margin-bottom:20px}
+.card h2{margin:0 0 4px;font-size:20px}
+.card p.sub{margin:0 0 14px;color:var(--soft);font-size:15px}
+.step{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;font-size:14px;font-weight:700;margin-right:8px;vertical-align:2px}
+
+/* upload */
+.drop{border:2px dashed #cfc7e6;border-radius:16px;padding:22px;text-align:center;background:#faf9fe;transition:border-color .2s,background .2s}
+.drop.over{border-color:var(--violet);background:#f1ecff}
+.drop b{display:block;font-size:17px}
+.drop span{color:var(--soft);font-size:14px}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--ink);color:#fff;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.alt{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.grad{background:linear-gradient(135deg,var(--violet),var(--coral))}
+.btn:disabled{opacity:.5;cursor:default}
+.drop .btn{margin-top:10px}
+.slides{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px}
+.slide{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.slide.sel{border-color:var(--violet);box-shadow:0 0 0 2px #e4dbff}
+.slide img{width:64px;height:84px;object-fit:cover;border-radius:10px;cursor:pointer}
+.slide input{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px}
+.slide .n{font-size:13px;color:var(--soft);margin-bottom:4px}
+.tools{display:flex;gap:4px}
+.ic{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:700}
+.ic:hover{background:#f1ecff}
+.ic.rm:hover{background:#ffe8e8;color:#c2262a}
+
+/* forms */
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+label.f{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+.in{width:100%;height:46px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:#fff;font-size:16px}
+textarea.in{height:auto;min-height:90px;padding:10px 12px;resize:vertical}
+.ai{display:grid;grid-template-columns:minmax(0,1fr) 150px 150px;gap:12px;align-items:end}
+.note{font-size:14px;color:var(--soft);margin:10px 0 0}
+.err{color:#c2262a;font-weight:600;font-size:15px;margin:10px 0 0;min-height:22px}
+.range{display:flex;align-items:center;gap:10px}
+.range input{flex:1;accent-color:var(--violet)}
+.range b{min-width:38px;text-align:right}
+
+/* preview phone */
+.side{position:sticky;top:18px}
+.phone{position:relative;width:100%;max-width:300px;margin:0 auto;aspect-ratio:9/16;border-radius:28px;overflow:hidden;background:#221c33;border:8px solid var(--ink);box-shadow:0 20px 50px -20px rgba(22,18,31,.5)}
+.phone img,.phone video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.phone img{animation:kb 6s ease-in-out infinite alternate}
+@keyframes kb{to{transform:scale(1.12)}}
+.phone .cap{position:absolute;left:8%;right:8%;padding:10px 14px;border-radius:14px;background:rgba(10,8,30,.62);color:#fff;font-weight:700;text-align:center;font-size:15px;line-height:1.3}
+.phone .cap.bottom{bottom:17%}.phone .cap.middle{top:50%;transform:translateY(-50%)}.phone .cap.top{top:11%}
+.phone .cap:empty{display:none}
+.phone .empty{position:absolute;inset:0;display:grid;place-items:center;color:#b9b3cc;text-align:center;padding:20px;font-size:15px}
+.pv{display:flex;justify-content:center;gap:8px;margin-top:12px}
+.make{width:100%;margin-top:16px;min-height:56px;font-size:18px;border-radius:16px}
+.progress{margin-top:12px;font-weight:600;text-align:center;min-height:24px}
+.bar2{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:8px;display:none}
+.bar2 i{display:block;height:100%;width:40%;background:linear-gradient(90deg,var(--violet),var(--coral));animation:load 1.2s ease-in-out infinite}
+@keyframes load{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+.working .bar2{display:block}
+.result{display:none}
+.result.show{display:block}
+.done{color:var(--ok);font-weight:700;text-align:center;margin:10px 0}
+.acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+footer{text-align:center;color:var(--soft);font-size:14px;padding:0 16px 40px}
+@media(max-width:900px){
+  main{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;order:-1}
+  .phone{max-width:240px}
+  .bar small{display:none}
+}
+@media(max-width:600px){
+  .row{grid-template-columns:minmax(0,1fr)}
+  .ai{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .ai .topic{grid-column:1/-1}
+  .slide{grid-template-columns:56px minmax(0,1fr)}
+  .slide img{width:56px;height:74px}
+  .tools{grid-column:1/-1;justify-content:flex-end}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="logo"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></i>PallaVideo</div>
+    <small>Photos → Reels for Instagram &amp; Facebook</small>
+  </div>
+</header>
+
+<main>
+  <div>
+    <!-- 1. Photos -->
+    <section class="card">
+      <h2><span class="step">1</span>Add your photos</h2>
+      <p class="sub">Up to 10 photos (JPG, PNG or WebP). Each photo becomes one scene of your reel.</p>
+      <div class="drop" id="drop">
+        <b>Drag photos here</b><span>or</span><br>
+        <label class="btn" for="files">Choose photos</label>
+        <input type="file" id="files" accept="image/jpeg,image/png,image/webp" multiple hidden>
+      </div>
+      <ul class="slides" id="slides"></ul>
+    </section>
+
+    <!-- 2. Captions with AI -->
+    <section class="card">
+      <h2><span class="step">2</span>Captions</h2>
+      <p class="sub">Type a caption on each photo above, or let AI write them for you.</p>
+      <div class="ai">
+        <div class="topic"><label class="f" for="topic">What is this reel about?</label>
+          <input class="in" id="topic" placeholder="e.g. Our family trip to Rishikesh"></div>
+        <div><label class="f" for="tone">Tone</label>
+          <select class="in" id="tone"><option>warm</option><option>fun</option><option>inspiring</option><option>professional</option><option>emotional</option></select></div>
+        <div><label class="f" for="lang">Language</label>
+          <select class="in" id="lang"><option>English</option><option>Hindi</option><option>Hinglish</option></select></div>
+      </div>
+      <button class="btn grad" id="aiBtn" style="margin-top:12px">Write captions with AI</button>
+      <p class="err" id="aiErr" role="alert"></p>
+      <label class="f" for="post" style="margin-top:6px">Post text &amp; hashtags (for Instagram/Facebook)</label>
+      <textarea class="in" id="post" placeholder="Your post caption and #hashtags will appear here — you can edit them."></textarea>
+    </section>
+
+    <!-- 3. Style -->
+    <section class="card">
+      <h2><span class="step">3</span>Music &amp; style</h2>
+      <div class="row">
+        <div><label class="f" for="mood">Music</label><select class="in" id="mood"><option value="none">No music</option></select></div>
+        <div><label class="f" for="pos">Caption position</label>
+          <select class="in" id="pos"><option value="bottom">Bottom</option><option value="middle">Middle</option><option value="top">Top</option></select></div>
+        <div><label class="f" for="secs">Seconds per photo</label>
+          <div class="range"><input type="range" id="secs" min="2" max="6" step="1" value="3"><b id="secsV">3 s</b></div></div>
+      </div>
+      <p class="note" id="len">Reel length: 0 seconds</p>
+    </section>
+  </div>
+
+  <!-- Preview + create -->
+  <aside class="side">
+    <section class="card">
+      <h2 style="text-align:center">Preview</h2>
+      <div class="phone" id="phone">
+        <div class="empty" id="empty">Add photos to see your reel here</div>
+        <img id="pvImg" alt="" hidden>
+        <div class="cap bottom" id="pvCap"></div>
+        <video id="video" controls playsinline hidden></video>
+      </div>
+      <div class="pv" id="pvBtns">
+        <button class="btn alt" id="playBtn" disabled>▶ Play preview</button>
+      </div>
+      <div id="makeBox">
+        <button class="btn grad make" id="makeBtn" disabled>Create reel</button>
+        <div class="progress" id="progress" role="status" aria-live="polite"></div>
+        <div class="bar2"><i></i></div>
+      </div>
+      <div class="result" id="result">
+        <p class="done" id="doneTxt">✓ Your reel is ready</p>
+        <div class="acts">
+          <a class="btn" id="dl" download>Download MP4</a>
+          <button class="btn alt" id="copyPost">Copy post text</button>
+          <button class="btn alt" id="again">Edit &amp; make again</button>
+        </div>
+      </div>
+    </section>
+  </aside>
+</main>
+<footer>PallaVideo · Use only photos and music you have the rights to.</footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const MAX = 10;
+let slides = [];          // { file, url, caption }
+let sel = 0, playing = null;
+
+/* ---------- photos ---------- */
+function addFiles(list){
+  const ok = [...list].filter(f => /^image\/(jpeg|png|webp)$/.test(f.type));
+  for (const f of ok){
+    if (slides.length >= MAX) break;
+    slides.push({ file: f, url: URL.createObjectURL(f), caption: "" });
+  }
+  if (!ok.length && list.length) alertMsg("Please choose JPG, PNG or WebP photos.");
+  render();
+}
+function alertMsg(t){ $("aiErr").textContent = t; }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function render(){
+  $("slides").innerHTML = slides.map((s, i) => `
+    <li class="slide ${i === sel ? "sel" : ""}">
+      <img src="${s.url}" alt="Photo ${i + 1}" data-sel="${i}">
+      <div><div class="n">Scene ${i + 1}</div>
+        <input value="${esc(s.caption)}" data-cap="${i}" maxlength="120" placeholder="Caption (optional)" aria-label="Caption for scene ${i + 1}"></div>
+      <div class="tools">
+        <button class="ic" data-up="${i}" aria-label="Move scene ${i + 1} up" ${i === 0 ? "disabled" : ""}>↑</button>
+        <button class="ic" data-down="${i}" aria-label="Move scene ${i + 1} down" ${i === slides.length - 1 ? "disabled" : ""}>↓</button>
+        <button class="ic rm" data-rm="${i}" aria-label="Remove scene ${i + 1}">✕</button>
+      </div>
+    </li>`).join("");
+  $("makeBtn").disabled = !slides.length;
+  $("playBtn").disabled = !slides.length;
+  $("len").textContent = `Reel length: ${slides.length * +$("secs").value} seconds (${slides.length} ${slides.length === 1 ? "scene" : "scenes"})`;
+  preview();
+}
+function preview(){
+  sel = Math.min(sel, Math.max(0, slides.length - 1));
+  const s = slides[sel];
+  $("empty").hidden = !!s; $("pvImg").hidden = !s;
+  if (s){ $("pvImg").src = s.url; }
+  $("pvCap").textContent = s ? s.caption : "";
+  $("pvCap").className = "cap " + $("pos").value;
+  document.querySelectorAll(".slide").forEach((el, i) => el.classList.toggle("sel", i === sel));
+}
+
+$("files").addEventListener("change", e => { addFiles(e.target.files); e.target.value = ""; });
+const drop = $("drop");
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => addFiles(e.dataTransfer.files));
+
+$("slides").addEventListener("input", e => {
+  const i = e.target.dataset.cap; if (i == null) return;
+  slides[i].caption = e.target.value; sel = +i; preview();
+});
+$("slides").addEventListener("focusin", e => { const i = e.target.dataset.cap; if (i != null && +i !== sel){ sel = +i; preview(); } });
+$("slides").addEventListener("click", e => {
+  const b = e.target.closest("[data-sel],[data-up],[data-down],[data-rm]"); if (!b) return;
+  const d = b.dataset;
+  if (d.sel != null){ sel = +d.sel; preview(); return; }
+  if (d.up != null){ const i = +d.up; [slides[i-1], slides[i]] = [slides[i], slides[i-1]]; sel = i - 1; }
+  if (d.down != null){ const i = +d.down; [slides[i+1], slides[i]] = [slides[i], slides[i+1]]; sel = i + 1; }
+  if (d.rm != null){ const i = +d.rm; URL.revokeObjectURL(slides[i].url); slides.splice(i, 1); }
+  render();
+});
+
+/* ---------- settings ---------- */
+$("secs").addEventListener("input", () => { $("secsV").textContent = $("secs").value + " s"; render(); });
+$("pos").addEventListener("change", preview);
+
+fetch("/api/moods").then(r => r.json()).then(d => {
+  d.moods.forEach(m => $("mood").insertAdjacentHTML("beforeend", `<option value="${esc(m)}">${esc(m[0].toUpperCase() + m.slice(1))}</option>`));
+  if (d.moods.length) $("mood").value = d.moods.includes("happy") ? "happy" : d.moods[0];
+  if (!d.ai){ $("aiBtn").title = "Add ANTHROPIC_API_KEY to .env to turn on AI captions"; }
+}).catch(() => {});
+
+/* ---------- preview play ---------- */
+$("playBtn").addEventListener("click", () => {
+  if (playing){ clearInterval(playing); playing = null; $("playBtn").textContent = "▶ Play preview"; return; }
+  sel = 0; preview();
+  $("playBtn").textContent = "■ Stop";
+  playing = setInterval(() => {
+    if (sel >= slides.length - 1){ clearInterval(playing); playing = null; $("playBtn").textContent = "▶ Play preview"; return; }
+    sel++; preview();
+  }, +$("secs").value * 1000);
+});
+
+/* ---------- AI captions ---------- */
+$("aiBtn").addEventListener("click", async () => {
+  alertMsg("");
+  if (!$("topic").value.trim()){ alertMsg("First type what the reel is about."); $("topic").focus(); return; }
+  const count = Math.max(1, slides.length || 3);
+  $("aiBtn").disabled = true; $("aiBtn").textContent = "Writing…";
+  try {
+    const r = await fetch("/api/captions", { method:"POST", headers:{ "content-type":"application/json" },
+      body: JSON.stringify({ topic: $("topic").value, count, tone: $("tone").value, language: $("lang").value }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "Something went wrong.");
+    d.captions.forEach((c, i) => { if (slides[i]) slides[i].caption = c; });
+    $("post").value = [d.post, d.hashtags.join(" ")].filter(Boolean).join("\n\n");
+    render();
+    if (!slides.length) alertMsg("Captions are ready — add photos and they'll be placed on them. Tip: add photos first next time.");
+  } catch (e){ alertMsg(e.message); }
+  finally { $("aiBtn").disabled = false; $("aiBtn").textContent = "Write captions with AI"; }
+});
+
+/* ---------- create reel ---------- */
+$("makeBtn").addEventListener("click", async () => {
+  if (!slides.length) return;
+  if (playing){ clearInterval(playing); playing = null; $("playBtn").textContent = "▶ Play preview"; }
+  const fd = new FormData();
+  slides.forEach(s => fd.append("photos", s.file));
+  fd.append("captions", JSON.stringify(slides.map(s => s.caption)));
+  fd.append("seconds", $("secs").value);
+  fd.append("mood", $("mood").value);
+  fd.append("position", $("pos").value);
+  $("makeBtn").disabled = true; $("makeBox").classList.add("working");
+  $("progress").textContent = "Uploading photos…";
+  try {
+    const r = await fetch("/api/render", { method:"POST", body: fd });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "Upload failed.");
+    const job = await poll(d.id);
+    $("video").src = job.url; $("video").hidden = false; $("pvImg").hidden = true; $("pvCap").hidden = true; $("empty").hidden = true;
+    $("dl").href = job.url; $("dl").setAttribute("download", "PallaVideo-reel.mp4");
+    $("doneTxt").textContent = `✓ Your ${job.seconds}-second reel is ready${job.music ? "" : " (no music)"}`;
+    $("result").classList.add("show"); $("makeBox").hidden = true; $("pvBtns").hidden = true;
+    $("video").play().catch(() => {});
+  } catch (e){
+    $("progress").textContent = e.message; $("makeBtn").disabled = false;
+  } finally { $("makeBox").classList.remove("working"); }
+});
+async function poll(id){
+  for (;;){
+    await new Promise(r => setTimeout(r, 1200));
+    const r = await fetch("/api/render/" + id); const j = await r.json();
+    if (j.status === "done") return j;
+    if (j.status === "error" || !r.ok) throw new Error(j.error || "The video could not be made.");
+    $("progress").textContent = j.step + "…";
+  }
+}
+$("again").addEventListener("click", () => {
+  $("video").pause(); $("video").hidden = true; $("pvCap").hidden = false;
+  $("result").classList.remove("show"); $("makeBox").hidden = false; $("pvBtns").hidden = false;
+  $("progress").textContent = ""; $("makeBtn").disabled = !slides.length; preview();
+});
+$("copyPost").addEventListener("click", async e => {
+  try { await navigator.clipboard.writeText($("post").value); e.target.textContent = "Copied ✓"; }
+  catch { $("post").select(); e.target.textContent = "Press Ctrl+C to copy"; }
+  setTimeout(() => e.target.textContent = "Copy post text", 1800);
+});
+
+render();
+}
+</script>
+</body>
+</html>
