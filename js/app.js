@@ -1,5 +1,5 @@
 // PallaVideo — page logic (runs fully in the browser, works on GitHub Pages)
-import { loadImage, recordReel, toMp4, drawFrame, computeCuts, detectBeats, loadFonts, FORMATS } from "./renderer.js";
+import { loadImage, recordReel, toMp4, drawFrame, computeCuts, detectBeats, analyzeAudio, loadFonts, FORMATS } from "./renderer.js";
 import { writeCaptions, writeScenes, getKey, setKey } from "./ai.js";
 import { drawImage, IMAGE_STYLES, PROVIDERS, getImageKeys, setImageKeys } from "./images.js";
 import { generateMusic, STYLES } from "./music.js";
@@ -11,7 +11,9 @@ let sel = 0, musicList = {}, resultUrl = null;
 let uploaded = null;      // { url, name, buffer? } — the user's own audio
 const seeds = {};         // current variation per generated music style
 
-const total = () => +$("length").value;
+const MAX_SECONDS = 90;
+const audioLength = () => ($("mood").value === "upload" && uploaded?.buffer) ? Math.min(MAX_SECONDS, Math.round(uploaded.buffer.duration * 10) / 10) : 0;
+const total = () => $("length").value === "audio" ? (audioLength() || 15) : +$("length").value;
 const perPhoto = () => slides.length ? total() / slides.length : total();
 const fmt = () => FORMATS[$("format").value] || FORMATS["9:16"];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -49,7 +51,8 @@ function render() {
     </li>`).join("");
   $("makeBtn").disabled = !slides.length;
   $("playBtn").disabled = !slides.length;
-  $("len").textContent = slides.length
+  const fallback = $("length").value === "audio" && !audioLength();
+  $("len").textContent = fallback ? "“Match my audio” needs an uploaded song selected under Music — using 15 seconds for now." : slides.length
     ? `Reel length: ${total()} seconds · ${slides.length} ${slides.length === 1 ? "scene" : "scenes"} · about ${perPhoto().toFixed(1)} s each`
     : `Reel length: ${total()} seconds`;
   preview();
@@ -58,11 +61,17 @@ function render() {
 /* ---------- live preview (drawn by the real video engine) ---------- */
 const pv = $("pvCanvas"), pvCtx = pv.getContext("2d");
 let anim = null;
-function plan(beats = []) {
+function plan(beats = [], audio = null) {
   const { W, H } = fmt();
   const scenes = slides.map(s => ({ img: s.img, caption: s.caption }));
-  return { W, H, scenes, beats, total: total(), cuts: computeCuts(total(), scenes.length, beats),
+  return { W, H, scenes, beats, audio, react: $("react").value, total: total(), cuts: computeCuts(total(), scenes.length, beats),
            textStyle: $("textStyle").value, effect: $("effect").value, position: $("pos").value };
+}
+const analysed = new WeakMap();                       // music buffer -> loudness/bass analysis
+async function analysis(buffer) {
+  if (!buffer || $("react").value === "off") return null;
+  if (!analysed.has(buffer)) analysed.set(buffer, await analyzeAudio(buffer));
+  return analysed.get(buffer);
 }
 function sizePreview() {
   const { W, H } = fmt();
@@ -82,13 +91,32 @@ function preview() {
   pvCtx.setTransform(0.5, 0, 0, 0.5, 0, 0);
   drawFrame(pvCtx, p, Math.max(0.5, t));
 }
-function stopPreview() { if (anim) { cancelAnimationFrame(anim); anim = null; } $("playBtn").textContent = "▶ Play preview"; preview(); }
+let pvAudio = null;
+function stopPreview() {
+  if (anim) { cancelAnimationFrame(anim); anim = null; }
+  if (pvAudio) { pvAudio.close(); pvAudio = null; }
+  $("playBtn").textContent = "▶ Play preview"; $("playBtn").disabled = !slides.length; preview();
+}
 $("playBtn").addEventListener("click", async () => {
   if (anim) { stopPreview(); return; }
-  await loadFonts();
-  const p = plan(), t0 = performance.now();
-  $("playBtn").textContent = "■ Stop";
+  stopListen();
+  $("playBtn").disabled = true; $("playBtn").textContent = "Getting ready…";
+  let p;
+  try {
+    await loadFonts();
+    const { musicBuffer, beats = [] } = await musicChoice(total());
+    p = plan($("beatSync").checked ? beats : [], await analysis(musicBuffer));
+    if (musicBuffer) {                                   // play the music with the preview
+      pvAudio = new AudioContext();
+      const src = pvAudio.createBufferSource(); src.buffer = musicBuffer; src.loop = musicBuffer.duration < p.total;
+      const g = pvAudio.createGain(); src.connect(g).connect(pvAudio.destination);
+      const now = pvAudio.currentTime; g.gain.setValueAtTime(1, now + Math.max(0, p.total - 1.5)); g.gain.linearRampToValueAtTime(0, now + p.total);
+      src.start(); src.stop(now + p.total);
+    }
+  } catch (e) { console.warn(e); p = p || plan(); }
+  $("playBtn").disabled = false; $("playBtn").textContent = "■ Stop";
   pvCtx.setTransform(0.5, 0, 0, 0.5, 0, 0);
+  const t0 = performance.now();
   const step = () => {
     const t = (performance.now() - t0) / 1000;
     if (t >= p.total) { anim = null; stopPreview(); return; }
@@ -148,7 +176,7 @@ async function redraw(i, btn) {
 }
 
 /* ---------- settings ---------- */
-["length", "pos", "format", "textStyle", "effect"].forEach(id => $(id).addEventListener("change", render));
+["length", "pos", "format", "textStyle", "effect", "react"].forEach(id => $(id).addEventListener("change", render));
 
 /* ---------- music ---------- */
 function fillMusic(selected) {
@@ -225,7 +253,7 @@ async function listen() {
   } catch (e) { console.warn(e); stopListen(); $("musicNote").textContent = "That audio couldn't be played."; }
 }
 $("listenBtn").addEventListener("click", () => listening ? stopListen() : listen());
-$("mood").addEventListener("change", () => { stopListen(); musicUi(); });
+$("mood").addEventListener("change", () => { stopListen(); musicUi(); render(); });
 $("newTuneBtn").addEventListener("click", () => {
   const k = $("mood").value.slice(4); seeds[k] = (seeds[k] || 1) + 1;
   stopListen(); listen();
@@ -235,6 +263,15 @@ $("audioIn").addEventListener("change", e => {
   if (uploaded) URL.revokeObjectURL(uploaded.url);
   uploaded = { url: URL.createObjectURL(f), name: f.name.length > 40 ? f.name.slice(0, 37) + "…" : f.name };
   stopListen(); fillMusic("upload");
+  $("musicNote").textContent = "Reading your audio…";
+  decodeUrl(uploaded.url).then(buf => {
+    uploaded.buffer = buf;
+    const secs = Math.round(buf.duration);
+    $("musicNote").textContent = `Your audio is ${secs} seconds long.` + (secs > MAX_SECONDS ? ` Reels can be up to ${MAX_SECONDS} seconds, so it will be cut there.` : "") +
+      " Choose “Match my audio” under Reel length to make the reel exactly this long.";
+    if (secs >= 5) $("length").value = "audio";
+    render();
+  }).catch(() => { $("musicNote").textContent = "That audio file couldn't be read. Try an MP3 or M4A."; });
 });
 
 /* ---------- AI key ---------- */
@@ -291,7 +328,7 @@ $("makeBtn").addEventListener("click", async () => {
   $("progress").textContent = "Preparing music…";
   try {
     const { musicBuffer, beats = [] } = await musicChoice(total());
-    const p = plan($("beatSync").checked ? beats : []);
+    const p = plan($("beatSync").checked ? beats : [], await analysis(musicBuffer));
     let { blob, type, seconds } = await recordReel(p, { musicBuffer, onProgress: progress });
     if (type !== "mp4") {
       try { blob = await toMp4(blob, progress); type = "mp4"; }

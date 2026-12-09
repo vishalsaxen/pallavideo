@@ -17,13 +17,15 @@ Turn photos, captions and music into vertical reels (1080×1920 MP4) for Instagr
   - **[Hugging Face](https://huggingface.co):** FLUX.1 schnell. Needs a free token, and free accounts get small monthly credits.
 - No photos? The **Open Magnific** button opens the Magnific AI image generator. Download the image and add it, or copy it and press Ctrl+V on the page.
 - Captions on each scene: type them, or let AI (Claude) write captions, a post text and hashtags in English, Hindi or Hinglish.
-- **Reel length:** 10, 15, 20 or 30 seconds, shared evenly across your photos.
+- **Reel length:** 10, 15, 20 or 30 seconds, or **Match my audio** (the reel is exactly as long as your uploaded song, up to 90 seconds). The time is shared evenly across your photos.
 - **Music:**
   - **Generated in the browser:** 6 royalty-free styles (Happy pop, Lo-fi chill, Cinematic, Energetic EDM, Romantic piano, Indian devotional). Tap **New tune** for a fresh variation.
   - **AI picks the style:** when Claude writes the captions, it also chooses the music style that fits.
   - **Your own audio:** upload any audio file. It loops or is cut to fit, with a fade at the end.
 - **Looks:** golden 3D lyrics revealed word by word (or bold white, or a simple box), a golden glow with soft light rays and sparkles, and smooth crossfades between scenes.
 - **Beat sync:** scene changes and caption words follow the music's beat. It works with generated music and with your own uploaded songs.
+- **Move with music (Gentle, Strong or Off):** the picture pulses and lifts on each beat, light rays and lyrics glow brighter with the volume, and sparkles burst on the bass.
+- **Preview with sound:** Play preview plays the music along with the moving preview.
 - **Shapes:** Reel 9:16, Landscape 16:9 or Square 1:1.
 - **Live preview:** drawn by the same engine that makes the video, so what you see is what you get.
 - Caption position: top, middle or bottom.

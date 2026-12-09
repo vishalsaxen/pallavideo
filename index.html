@@ -215,6 +215,7 @@ footer{text-align:center;color:var(--soft);font-size:14px;padding:0 16px 40px}
             <option value="15" selected>15 seconds</option>
             <option value="20">20 seconds</option>
             <option value="30">30 seconds</option>
+            <option value="audio">Match my audio (up to 90 s)</option>
           </select></div>
         <div><label class="f" for="pos">Caption position</label>
           <select class="in" id="pos"><option value="bottom">Bottom</option><option value="middle">Middle</option><option value="top">Top</option></select></div>
@@ -229,7 +230,11 @@ footer{text-align:center;color:var(--soft);font-size:14px;padding:0 16px 40px}
         <div><label class="f" for="effect">Effects</label>
           <select class="in" id="effect"><option value="golden">Golden glow &amp; light rays</option><option value="sparkle">Soft sparkle</option><option value="none">None</option></select></div>
       </div>
-      <label class="check"><input type="checkbox" id="beatSync" checked> Sync scene changes and words to the music beat</label>
+      <div class="row" style="margin-top:12px;align-items:end">
+        <div><label class="f" for="react">Move with music</label>
+          <select class="in" id="react"><option value="gentle" selected>Gentle</option><option value="strong">Strong</option><option value="off">Off</option></select></div>
+        <div style="grid-column:span 2"><label class="check" style="margin-top:0"><input type="checkbox" id="beatSync" checked> Sync scene changes and words to the music beat</label></div>
+      </div>
       <div class="musicbar">
         <button class="btn alt" id="listenBtn" type="button">▶ Listen</button>
         <button class="btn alt" id="newTuneBtn" type="button">New tune</button>

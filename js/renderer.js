@@ -52,14 +52,14 @@ function wordTimes(words, start, dur, beats) {
 
 /* ---------- drawing pieces ---------- */
 
-function drawPhoto(ctx, W, H, img, local, dur, index) {
+function drawPhoto(ctx, W, H, img, local, dur, index, mv = NO_MOVE) {
   const p = Math.min(1, Math.max(0, local / (dur + XF)));
   const zoomIn = index % 2 === 0;
-  const zoom = zoomIn ? 1.04 + 0.1 * p : 1.14 - 0.1 * p;
+  const zoom = (zoomIn ? 1.04 + 0.1 * p : 1.14 - 0.1 * p) * (1 + mv.zoom);   // + pulse on the beat
   const panX = (index % 3 - 1) * 0.03 * (p - 0.5);          // gentle sideways glide
   const s = Math.max(W / img.width, H / img.height) * zoom;
   const dw = img.width * s, dh = img.height * s;
-  ctx.drawImage(img, (W - dw) / 2 + panX * W, (H - dh) / 2, dw, dh);
+  ctx.drawImage(img, (W - dw) / 2 + panX * W, (H - dh) / 2 - mv.lift * H, dw, dh);
 }
 
 function wrapWords(ctx, words, maxW) {
@@ -77,7 +77,7 @@ function captionY(H, boxH, position) {
 }
 
 /* Golden 3D lyrics, word by word */
-function drawGold(ctx, W, H, text, t, times, fade, position) {
+function drawGold(ctx, W, H, text, t, times, fade, position, mv = NO_MOVE) {
   const words = text.trim().split(/\s+/);
   const hindi = isHindi(text);
   const size = Math.round(Math.min(W, H) * (W > H ? 0.105 : 0.088));
@@ -96,7 +96,7 @@ function drawGold(ctx, W, H, text, t, times, fade, position) {
       const a = ease((t - times[k]) / 0.45) * fade;
       if (a > 0.01) {
         ctx.save();
-        const sc = 1 + 0.25 * (1 - ease((t - times[k]) / 0.45));
+        const sc = (1 + 0.25 * (1 - ease((t - times[k]) / 0.45))) * (1 + mv.text);
         const cx = x + widths[j] / 2, cy = y0 - size * 0.35;
         ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(-cx, -cy + (1 - a) * size * 0.25);
         ctx.globalAlpha = a;
@@ -109,7 +109,7 @@ function drawGold(ctx, W, H, text, t, times, fade, position) {
         }
         const g = ctx.createLinearGradient(0, y0 - size, 0, y0 + size * 0.15);   // gold face
         g.addColorStop(0, "#fffbe8"); g.addColorStop(0.35, "#ffe08a"); g.addColorStop(0.62, "#e0a634"); g.addColorStop(1, "#fff0b8");
-        ctx.shadowColor = "rgba(255, 196, 80, 0.75)"; ctx.shadowBlur = size * 0.35;
+        ctx.shadowColor = "rgba(255, 196, 80, 0.75)"; ctx.shadowBlur = size * (0.35 + 0.45 * mv.glow);
         ctx.fillStyle = g; ctx.fillText(w, x, y0);
         ctx.shadowBlur = 0;
         ctx.lineWidth = Math.max(1, size / 60); ctx.strokeStyle = "rgba(255,255,240,0.55)";
@@ -123,7 +123,7 @@ function drawGold(ctx, W, H, text, t, times, fade, position) {
 }
 
 /* Bold white words with a soft shadow, popping in */
-function drawBold(ctx, W, H, text, t, times, fade, position) {
+function drawBold(ctx, W, H, text, t, times, fade, position, mv = NO_MOVE) {
   const words = text.trim().split(/\s+/);
   const size = Math.round(Math.min(W, H) * (W > H ? 0.09 : 0.075));
   ctx.font = `700 ${size}px Poppins, sans-serif`; ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
@@ -137,7 +137,7 @@ function drawBold(ctx, W, H, text, t, times, fade, position) {
       if (a > 0.01) {
         ctx.save(); ctx.globalAlpha = a;
         ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = size * 0.3; ctx.shadowOffsetY = size * 0.06;
-        ctx.fillStyle = "#fff"; ctx.fillText(w, x, y0 + (1 - a) * size * 0.3);
+        ctx.fillStyle = "#fff"; ctx.fillText(w, x, y0 + (1 - a) * size * 0.3 - mv.text * size * 2);
         ctx.restore();
       }
       x += widths[j] + space; k++;
@@ -167,7 +167,7 @@ const SPARKS = Array.from({ length: 46 }, (_, i) => {
   const r = n => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
   return { x: r(1), y: r(2), s: 0.4 + r(3) * 1.2, v: 0.015 + r(4) * 0.03, ph: r(5) * 6.28 };
 });
-function drawEffects(ctx, W, H, t, effect) {
+function drawEffects(ctx, W, H, t, effect, mv = NO_MOVE) {
   if (effect === "none") return;
   const m = Math.min(W, H);
   ctx.save();
@@ -180,7 +180,7 @@ function drawEffects(ctx, W, H, t, effect) {
       const ang = 0.55 + k * 0.17 + Math.sin(t * 0.35 + k * 1.7) * 0.05;
       const spread = 0.035 + (k % 3) * 0.012, len = Math.hypot(W, H) * 1.1;
       const g = ctx.createLinearGradient(ox, oy, ox + Math.cos(ang) * len, oy + Math.sin(ang) * len);
-      const peak = 0.13 + 0.06 * Math.sin(t * 0.8 + k);
+      const peak = 0.13 + 0.06 * Math.sin(t * 0.8 + k) + 0.12 * mv.glow;
       g.addColorStop(0, `rgba(255, 236, 190, ${peak})`); g.addColorStop(0.7, "rgba(255, 220, 160, 0.03)"); g.addColorStop(1, "rgba(255,220,160,0)");
       ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(ox, oy);
       ctx.lineTo(ox + Math.cos(ang - spread) * len, oy + Math.sin(ang - spread) * len);
@@ -191,8 +191,8 @@ function drawEffects(ctx, W, H, t, effect) {
   ctx.globalCompositeOperation = "lighter";                   // sparkles drifting upward
   for (const p of SPARKS) {
     const y = ((p.y - t * p.v) % 1 + 1) % 1, x = p.x + Math.sin(t * 0.5 + p.ph) * 0.01;
-    const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * 1.6 + p.ph));
-    const r = m * 0.006 * p.s;
+    const tw = Math.min(1, (0.35 + 0.65 * Math.abs(Math.sin(t * 1.6 + p.ph))) * (1 + 1.4 * mv.spark));
+    const r = m * 0.006 * p.s * (1 + 0.6 * mv.spark);
     const g = ctx.createRadialGradient(x * W, y * H, 0, x * W, y * H, r * 4);
     g.addColorStop(0, `rgba(255, 240, 200, ${0.55 * tw})`); g.addColorStop(1, "rgba(255, 220, 150, 0)");
     ctx.fillStyle = g; ctx.fillRect(x * W - r * 4, y * H - r * 4, r * 8, r * 8);
@@ -204,6 +204,50 @@ function drawEffects(ctx, W, H, t, effect) {
   ctx.restore();
 }
 
+/* ---------- movement from the music ---------- */
+const NO_MOVE = { zoom: 0, lift: 0, glow: 0, spark: 0, text: 0 };
+const STRENGTH = { off: 0, gentle: 1, strong: 2 };
+
+/* Loudness and bass of the music, 30 values per second (0–1) */
+export async function analyzeAudio(buffer) {
+  const fps = FPS, sr = buffer.sampleRate, hop = Math.round(sr / fps);
+  const ch = buffer.getChannelData(0), ch2 = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : ch;
+  const n = Math.floor(ch.length / hop), level = new Float32Array(n);
+  for (let f = 0; f < n; f++) {
+    let s = 0; const o = f * hop;
+    for (let j = 0; j < hop; j += 4) { const v = (ch[o + j] + ch2[o + j]) / 2; s += v * v; }
+    level[f] = Math.sqrt(s / (hop / 4));
+  }
+  // bass: low-pass the music, then measure the same way
+  const lsr = 11025, off = new OfflineAudioContext(1, Math.ceil(buffer.duration * lsr), lsr);
+  const src = off.createBufferSource(); src.buffer = buffer;
+  const lp = off.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 150;
+  src.connect(lp).connect(off.destination); src.start();
+  const low = (await off.startRendering()).getChannelData(0), lhop = Math.round(lsr / fps), bass = new Float32Array(n);
+  for (let f = 0; f < n; f++) { let s = 0; const o = f * lhop; for (let j = 0; j < lhop; j++) { const v = low[o + j] || 0; s += v * v; } bass[f] = Math.sqrt(s / lhop); }
+  const norm = arr => { const sorted = Array.from(arr).sort((a, b) => a - b); const top = sorted[Math.floor(sorted.length * 0.95)] || 1; for (let i = 0; i < arr.length; i++) arr[i] = Math.min(1, arr[i] / top); };
+  norm(level); norm(bass);
+  return { fps, level, bass, duration: buffer.duration };
+}
+
+/* How much everything moves at time t */
+function musicMove(plan, t) {
+  const k = STRENGTH[plan.react] ?? 1, a = plan.audio;
+  if (!k || !a || !a.level.length) return NO_MOVE;
+  const f = Math.floor(((t % a.duration) + a.duration) % a.duration * a.fps) % a.level.length;
+  const level = a.level[f], bass = a.bass[f];
+  // pulse that jumps on each beat and fades out quickly
+  let since = 99; for (const b of plan.beats || []) { if (b <= t) since = t - b; else break; }
+  const pulse = Math.exp(-since * 7);
+  return {
+    zoom: k * (0.012 * pulse + 0.008 * bass),
+    lift: k * 0.004 * pulse,
+    glow: Math.min(1, k * (0.35 * level + 0.4 * pulse)),
+    spark: Math.min(1.5, k * 0.6 * pulse + k * 0.25 * bass),
+    text: k * 0.018 * pulse
+  };
+}
+
 /* ---------- one complete frame at time t ---------- */
 export function drawFrame(ctx, plan, t) {
   const { W, H, scenes, cuts, textStyle = "gold", effect = "golden", position = "bottom", beats = [] } = plan;
@@ -213,12 +257,13 @@ export function drawFrame(ctx, plan, t) {
 
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
   ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+  const mv = musicMove(plan, t);
   ctx.globalAlpha = Math.min(1, t / 0.4);                    // fade in at the very start
-  drawPhoto(ctx, W, H, scenes[i].img, local, dur, i);
+  drawPhoto(ctx, W, H, scenes[i].img, local, dur, i, mv);
   const xf = i < n - 1 ? Math.max(0, (local - (dur - XF)) / XF) : 0;   // crossfade into the next scene
-  if (xf > 0) { ctx.globalAlpha = ease(xf); drawPhoto(ctx, W, H, scenes[i + 1].img, local - dur, cuts[i + 2] - cuts[i + 1], i + 1); }
+  if (xf > 0) { ctx.globalAlpha = ease(xf); drawPhoto(ctx, W, H, scenes[i + 1].img, local - dur, cuts[i + 2] - cuts[i + 1], i + 1, mv); }
   ctx.globalAlpha = 1;
-  drawEffects(ctx, W, H, t, effect);
+  drawEffects(ctx, W, H, t, effect, mv);
 
   const end = plan.total;
   const outFade = Math.min(1, Math.max(0, (end - t) / 0.5));
@@ -228,7 +273,7 @@ export function drawFrame(ctx, plan, t) {
     if (textStyle === "box") drawBox(ctx, W, H, cap, t, start, fade, position);
     else {
       scenes[i]._times = scenes[i]._times || wordTimes(cap.trim().split(/\s+/), start, dur, beats);
-      (textStyle === "bold" ? drawBold : drawGold)(ctx, W, H, cap, t, scenes[i]._times, fade, position);
+      (textStyle === "bold" ? drawBold : drawGold)(ctx, W, H, cap, t, scenes[i]._times, fade, position, mv);
     }
   }
   if (t > end - 0.5) { ctx.globalAlpha = 1 - outFade; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
