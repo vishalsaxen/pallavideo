@@ -114,7 +114,7 @@ kbd{font:600 12px Outfit,sans-serif;border:1px solid var(--line);border-bottom-w
 .scenes textarea{width:100%;min-height:64px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;resize:vertical}
 .scenes .cap{font-size:13px;color:var(--soft);margin-top:4px}
 .scenes li.busy textarea{background:#fff8fb}
-.scenes li.done textarea{border-color:#9fdcbc}
+.scenes li.drawn textarea{border-color:#9fdcbc;background:#f4fbf7}
 .check{display:flex;align-items:center;gap:10px;margin-top:12px;font-weight:600;font-size:15px;min-height:44px;cursor:pointer}
 .check input{width:20px;height:20px;accent-color:var(--violet)}
 .ic.redo{font-size:16px}
@@ -177,11 +177,12 @@ footer{text-align:center;color:var(--soft);font-size:14px;padding:0 16px 40px}
       <button class="link" id="addScene" type="button">+ Add scene</button>
       <div class="row" style="margin-top:12px">
         <div><label class="f" for="imgStyle">Picture style</label><select class="in" id="imgStyle"></select></div>
-        <div style="grid-column:span 2;display:flex;align-items:end"><button class="btn grad" id="drawBtn" type="button" style="width:100%">Draw images</button></div>
+        <div><label class="f" for="imgProvider">Picture service</label><select class="in" id="imgProvider"></select></div>
+        <div style="display:flex;align-items:end"><button class="btn grad" id="drawBtn" type="button" style="width:100%">Draw images</button></div>
       </div>
       <p class="err" id="drawErr" role="alert"></p>
       <p class="progress" id="drawProgress" role="status" aria-live="polite" style="text-align:left"></p>
-      <p class="note">Pictures come from the free <a href="https://pollinations.ai" target="_blank" rel="noopener">Pollinations.ai</a> service: about one image every 15 seconds, and they may carry a small watermark. Check its terms before using the pictures commercially.</p>
+      <p class="note" id="providerNote"></p>
     </section>
 
     <!-- 2. Captions with AI -->
@@ -278,8 +279,13 @@ footer{text-align:center;color:var(--soft);font-size:14px;padding:0 16px 40px}
     <label class="f" for="keyIn">Claude API key</label>
     <input class="in" id="keyIn" type="password" autocomplete="off" placeholder="sk-ant-...">
     <p class="note">Don't use this on a shared computer. Each AI request costs a small amount on your Anthropic account.</p>
+    <h3 style="margin-top:18px">Picture services (optional)</h3>
+    <label class="f" for="hordeIn">AI Horde key — makes AI Horde faster (free at <a href="https://aihorde.net/register" target="_blank" rel="noopener">aihorde.net/register</a>)</label>
+    <input class="in" id="hordeIn" type="password" autocomplete="off" placeholder="Leave empty to use AI Horde anonymously">
+    <label class="f" for="hfIn" style="margin-top:10px">Hugging Face token — free at <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">huggingface.co</a> (needs "Inference Providers" permission)</label>
+    <input class="in" id="hfIn" type="password" autocomplete="off" placeholder="hf_...">
     <div class="acts">
-      <button class="btn alt" value="remove" id="keyRemove" type="submit">Remove key</button>
+      <button class="btn alt" value="remove" id="keyRemove" type="submit">Remove all keys</button>
       <button class="btn alt" value="cancel" type="submit">Cancel</button>
       <button class="btn" value="save" type="submit">Save</button>
     </div>

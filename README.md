@@ -9,7 +9,12 @@ Turn photos, captions and music into vertical reels (1080×1920 MP4) for Instagr
 ## Features
 
 - Upload up to 10 photos. Each one becomes a scene with a slow zoom and smooth fades.
-- **AI-drawn scenes:** pleasant styles (Golden luxury, Bright & cheerful, Pastel dream and more), with a ↻ Redraw button on any picture you don't like. Describe each scene in words (or let Claude plan them from a topic) and tap **Draw images**. PallaVideo draws a 9:16 picture for each with the free [Pollinations.ai](https://pollinations.ai) service, about one image every 15 seconds, sometimes with a small watermark.
+- **AI-drawn scenes:** pleasant styles (Golden luxury, Bright & cheerful, Pastel dream and more), with a ↻ Redraw button on any picture you don't like. Describe each scene in words (or let Claude plan them from a topic) and tap **Draw images**. PallaVideo draws a picture for each, using one of these services:
+  - **Auto (recommended):** tries Pollinations, then AI Horde.
+  - **[Pollinations.ai](https://pollinations.ai):** free, no signup. About one image every 15 seconds, sometimes with a small watermark.
+  - **[AI Horde](https://aihorde.net):** free and run by volunteers, with no signup. Pictures can wait in a queue. A free key in AI settings makes it faster.
+  - **[Puter](https://puter.com):** top models (Nano Banana and others). Each user signs in to a free Puter account; free use has a limit.
+  - **[Hugging Face](https://huggingface.co):** FLUX.1 schnell. Needs a free token, and free accounts get small monthly credits.
 - No photos? The **Open Magnific** button opens the Magnific AI image generator. Download the image and add it, or copy it and press Ctrl+V on the page.
 - Captions on each scene: type them, or let AI (Claude) write captions, a post text and hashtags in English, Hindi or Hinglish.
 - **Reel length:** 10, 15, 20 or 30 seconds, shared evenly across your photos.
@@ -32,7 +37,7 @@ Turn photos, captions and music into vertical reels (1080×1920 MP4) for Instagr
 | `js/app.js` | Page logic: photos, preview, settings, create |
 | `js/renderer.js` | Draws each frame on a canvas, records it with the music (MediaRecorder), and converts to MP4 with ffmpeg.wasm when needed |
 | `js/ai.js` | AI captions with Claude, using the user's own API key (Claude also suggests the music style) |
-| `js/images.js` | Draws scene pictures from text with the free Pollinations.ai image service |
+| `js/images.js` | Draws scene pictures from text: Pollinations, AI Horde, Puter or Hugging Face, plus Auto fallback |
 | `js/music.js` | Royalty-free music generator (Web Audio): 6 styles, endless variations |
 | `music/` | Optional music library, listed in `music/index.json` |
 | `vendor/` | ffmpeg.wasm (see `vendor/README.md` for licences) |

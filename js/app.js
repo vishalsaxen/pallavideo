@@ -1,7 +1,7 @@
 // PallaVideo — page logic (runs fully in the browser, works on GitHub Pages)
 import { loadImage, recordReel, toMp4, drawFrame, computeCuts, detectBeats, loadFonts, FORMATS } from "./renderer.js";
 import { writeCaptions, writeScenes, getKey, setKey } from "./ai.js";
-import { drawImage, IMAGE_STYLES } from "./images.js";
+import { drawImage, IMAGE_STYLES, PROVIDERS, getImageKeys, setImageKeys } from "./images.js";
 import { generateMusic, STYLES } from "./music.js";
 
 const $ = id => document.getElementById(id);
@@ -136,8 +136,8 @@ async function redraw(i, btn) {
   btn.disabled = true; btn.textContent = "…";
   $("drawErr").textContent = "";
   try {
-    const file = await drawImage(s.prompt, { style: s.style, format: $("format").value,
-      onWait: sec => { $("drawProgress").textContent = `Free service limit — redrawing in about ${sec} s…`; } });
+    const file = await drawImage(s.prompt, { style: s.style, format: $("format").value, provider: $("imgProvider").value,
+      onStatus: t => { $("drawProgress").textContent = `Scene ${i + 1}: ${t}`; } });
     const img = await loadImage(file);
     URL.revokeObjectURL(s.url);
     Object.assign(s, { file, img, url: URL.createObjectURL(file) });
@@ -243,11 +243,16 @@ function showKey() {
   $("keyDot").classList.toggle("on", on);
   $("keyTxt").textContent = on ? "AI is on (your key is saved in this browser)" : "AI is off — add your Claude API key";
 }
-$("keyBtn").addEventListener("click", () => { $("keyIn").value = getKey(); $("keyDlg").showModal(); });
+function openSettings() {
+  const k = getImageKeys();
+  $("keyIn").value = getKey(); $("hordeIn").value = k.horde; $("hfIn").value = k.hf;
+  $("keyDlg").showModal();
+}
+$("keyBtn").addEventListener("click", openSettings);
 $("keyDlg").addEventListener("close", () => {
   const v = $("keyDlg").returnValue;
-  if (v === "save") setKey($("keyIn").value);
-  if (v === "remove") setKey("");
+  if (v === "save") { setKey($("keyIn").value); setImageKeys({ horde: $("hordeIn").value, hf: $("hfIn").value }); }
+  if (v === "remove") { setKey(""); setImageKeys({ horde: "", hf: "" }); }
   showKey();
 });
 showKey();
@@ -262,7 +267,7 @@ function applyMusicPick(music) {
 $("aiBtn").addEventListener("click", async () => {
   msg("");
   if (!$("topic").value.trim()) { msg("First type what the reel is about."); $("topic").focus(); return; }
-  if (!getKey()) { $("keyIn").value = ""; $("keyDlg").showModal(); return; }
+  if (!getKey()) { openSettings(); return; }
   $("aiBtn").disabled = true; $("aiBtn").textContent = "Writing…";
   try {
     const d = await writeCaptions({ topic: $("topic").value, count: Math.max(1, slides.length || 3), tone: $("tone").value, language: $("lang").value });
@@ -324,6 +329,21 @@ $("copyPost").addEventListener("click", async e => {
 let scenePlan = [{ text: "", caption: "" }, { text: "", caption: "" }, { text: "", caption: "" }];
 let drawing = false;
 $("imgStyle").innerHTML = Object.entries(IMAGE_STYLES).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("");
+$("imgProvider").innerHTML = Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("");
+try { const saved = localStorage.getItem("pallavideo-provider"); if (saved && PROVIDERS[saved]) $("imgProvider").value = saved; } catch {}
+const PROVIDER_NOTES = {
+  auto: "Tries Pollinations first, then AI Horde if Pollinations doesn't work. Both are free with no signup.",
+  pollinations: "Free, no signup: about one picture every 15 seconds, and they may carry a small watermark. Check its terms before commercial use.",
+  horde: "Free and run by volunteers. Without a key, pictures wait in a queue (often 1–5 minutes). Add a free AI Horde key in AI settings to go faster.",
+  puter: "Uses top models such as Google's Nano Banana. You'll be asked to sign in to a free Puter account the first time; free use has a limit, then Puter may ask you to pay.",
+  huggingface: "Uses FLUX.1 schnell. Needs a free Hugging Face token in AI settings; free accounts get small monthly credits (a few pictures)."
+};
+function providerNote() {
+  $("providerNote").innerHTML = esc(PROVIDER_NOTES[$("imgProvider").value] || "") + ' <button class="link" type="button" id="provKeys">Keys in AI settings</button>';
+  $("provKeys").onclick = () => $("keyBtn").click();
+}
+$("imgProvider").addEventListener("change", () => { try { localStorage.setItem("pallavideo-provider", $("imgProvider").value); } catch {} providerNote(); });
+providerNote();
 
 function renderScenes() {
   $("sceneList").innerHTML = scenePlan.map((s, i) => `
@@ -342,7 +362,7 @@ $("planBtn").addEventListener("click", async () => {
   $("drawErr").textContent = "";
   const topic = $("sceneTopic").value.trim();
   if (!topic) { $("drawErr").textContent = "Type the reel topic first."; $("sceneTopic").focus(); return; }
-  if (!getKey()) { $("keyIn").value = ""; $("keyDlg").showModal(); return; }
+  if (!getKey()) { openSettings(); return; }
   $("planBtn").disabled = true; $("planBtn").textContent = "Planning…";
   try {
     const d = await writeScenes({ topic, count: Math.max(3, scenePlan.filter(s => s.text.trim()).length || 3), tone: $("tone").value, language: $("lang").value });
@@ -360,8 +380,8 @@ $("planBtn").addEventListener("click", async () => {
 $("drawBtn").addEventListener("click", async () => {
   if (drawing) { drawing = false; $("drawBtn").textContent = "Stopping…"; return; }
   $("drawErr").textContent = "";
-  const todo = scenePlan.map((s, i) => ({ ...s, i })).filter(s => s.text.trim() && s.state !== "done");
-  if (!todo.length) { $("drawErr").textContent = scenePlan.some(s => s.state === "done") ? "All scenes are drawn. Edit or add a scene to draw more." : "Describe at least one scene first."; return; }
+  const todo = scenePlan.map((s, i) => ({ ...s, i })).filter(s => s.text.trim() && s.state !== "drawn");
+  if (!todo.length) { $("drawErr").textContent = scenePlan.some(s => s.state === "drawn") ? "All scenes are drawn. Edit or add a scene to draw more." : "Describe at least one scene first."; return; }
   if (slides.length + todo.length > MAX) { $("drawErr").textContent = `That would make more than ${MAX} scenes. Remove some photos or scenes first.`; return; }
   drawing = true; $("drawBtn").textContent = "Stop drawing"; renderScenes();
   let made = 0;
@@ -371,11 +391,11 @@ $("drawBtn").addEventListener("click", async () => {
     $("drawProgress").textContent = `Drawing scene ${s.i + 1} (${n + 1} of ${todo.length})…`;
     try {
       const style = $("imgStyle").value;
-      const file = await drawImage(s.text, { style, format: $("format").value,
-        onWait: sec => { $("drawProgress").textContent = `Free service limit — next image in about ${sec} s (${n + 1} of ${todo.length})…`; } });
+      const file = await drawImage(s.text, { style, format: $("format").value, provider: $("imgProvider").value,
+        onStatus: t => { $("drawProgress").textContent = `Scene ${s.i + 1} (${n + 1} of ${todo.length}): ${t}`; } });
       const added = await addSlide(file, { caption: s.caption || "", prompt: s.text, style });
       if (!added) throw new Error("The picture couldn't be opened. Please try again.");
-      scenePlan[s.i].state = "done"; made++;
+      scenePlan[s.i].state = "drawn"; made++;
       sel = slides.length - 1; render();
     } catch (e) {
       scenePlan[s.i].state = ""; $("drawErr").textContent = `Scene ${s.i + 1}: ${e.message}`;
